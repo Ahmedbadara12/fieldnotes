@@ -320,6 +320,21 @@ failed dynamic import, reloads once so the tab picks up the new `index.html`, an
 and the boundary owns it. The guard window is the interesting part: without it, a genuinely broken
 chunk would reload forever.
 
+### 5.8 What the end-to-end pass found
+
+The Playwright suite drives the deployed app rather than a mock, and the first thing it caught was a
+real defect: create a task and reload the page quickly, and the same task can appear twice. The
+mechanism is worth understanding, because it is the classic distributed-systems trap in a small
+costume. The client generates a local id; the server generates the id that matters. The outbox sends
+the create, the server commits it, and the response is lost in the reload. The outbox, still holding
+a pending create, retries and the server happily inserts a second row. Meanwhile a pull has brought
+the first row down, so the board shows both.
+
+The fix is to make the create idempotent: the client sends its own id, the server stores it as a
+column with a unique constraint per workspace, and `ON CONFLICT` returns the existing row instead of
+inserting. A retry then converges instead of duplicating. The test is committed and marked `fixme`
+until that lands, so the bug is documented rather than forgotten.
+
 ## 10. Weaknesses, stated plainly
 
 1. Real-time is long polling, not a socket. Fine for a team, not for a thousand boards.

@@ -233,6 +233,23 @@ than holding English strings at module scope.
 - Service worker: navigations are network-first with a cached fallback, so a deploy reaches a
   returning visitor on their next load. Before that change a stale shell could survive one extra load.
 
+## End-to-end tests
+
+`npm run test:e2e` drives the deployed app with Playwright: it signs in as the demo owner, creates a
+task, moves it between columns, deletes it, opens a task page with its comments, switches the board
+to Arabic and back (including after a reload), and checks that a signed-out visitor lands on the
+login page. It runs against `E2E_BASE_URL`, which defaults to the deployed URL, because the parts
+worth testing end to end are the real session cookie, the real Postgres API and the service worker.
+CI runs it on pushes to `main`, after Vercel has built that commit.
+
+Two consequences worth knowing: the suite writes to the demo workspace (each test cleans up after
+itself, and `npm run seed:demo` restores it), and it needs the demo accounts to exist.
+
+One test is marked `fixme` on purpose. It reproduces a real duplicate: reload the page while a
+create is still in flight and the same task can appear twice, because the server assigns the id and a
+push whose response was lost creates a second row on retry. The fix is an idempotent create keyed by
+a client-generated id.
+
 ## Deploys and stale tabs
 
 Every deploy replaces the hashed route chunks. A tab that was open before the deploy can ask for a
