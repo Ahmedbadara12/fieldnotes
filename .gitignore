@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+dev-dist
+*.local
+.DS_Store
+.vercel
+*.tsbuildinfo
