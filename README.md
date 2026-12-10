@@ -250,6 +250,22 @@ still in flight and the same task used to appear twice. Creates are now idempote
 the id it generated, `tasks.client_id` is unique per workspace, and the insert is an upsert, so a
 retry after a lost response returns the existing row instead of adding a second one.
 
+## Accessibility
+
+`e2e/a11y.spec.ts` runs axe-core with the WCAG 2.0/2.1 A/AA rules against five states of the deployed
+app: the login page, the board with real cards on it, the new-task form including its validation
+error, the board in Arabic (which flips the document to RTL), and a task page with its comments. All
+five come back with zero violations. axe is injected into the page at test time from a pinned
+jsDelivr build rather than added as a dependency, because it is a tool that runs inside the browser,
+not something the app ships.
+
+The suite earned its place on the first run: it found a WCAG 2.5.3 (Label in Name) violation on the
+card delete buttons, whose accessible name was "Delete <task>" while the visible text read "Delete
+this task". The visible text is now just "Delete", which is part of the accessible name, and the
+label still names the task for a screen reader. axe only covers the machine-checkable half of
+accessibility; focus order, whether the alt text is meaningful, and whether the Arabic layout reads
+well still need a person.
+
 ## Deploys and stale tabs
 
 Every deploy replaces the hashed route chunks. A tab that was open before the deploy can ask for a
