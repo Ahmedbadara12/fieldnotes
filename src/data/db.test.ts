@@ -10,6 +10,7 @@ const task: Task = {
   priority: 1,
   updatedAt: '2026-12-10T09:00:00.000Z',
   version: 1,
+  serverVersion: 1,
   syncState: 'pending',
 }
 

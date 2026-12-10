@@ -506,3 +506,72 @@ a:hover {
     transition: none !important;
   }
 }
+
+/* --- account and workspace chrome ------------------------------------- */
+
+.user-menu {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+.user-menu__name {
+  font-size: 0.85rem;
+  color: var(--muted);
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field--inline {
+  margin: 0;
+}
+
+.btn--ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: inherit;
+}
+
+.btn--ghost:hover {
+  background: var(--bg-soft);
+}
+
+.alert {
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.75rem;
+  font-size: 0.9rem;
+  border: 1px solid var(--border);
+}
+
+.alert--error {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.comment-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+}
+
+.comment-list li {
+  border-left: 2px solid var(--border);
+  padding-left: 0.75rem;
+}
+
+.comment-list__meta {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0 0 0.15rem;
+}
+
+.comment-list p {
+  margin: 0;
+}

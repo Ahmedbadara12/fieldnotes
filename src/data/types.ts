@@ -18,6 +18,11 @@ export interface Task {
   updatedAt: string
   /** Increments on every local change, so the UI can show what changed. */
   version: number
+  /**
+   * The version the server last confirmed. Sent back on the next push so a
+   * concurrent edit is rejected with 409 instead of silently overwritten.
+   */
+  serverVersion: number
   syncState: SyncState
 }
 

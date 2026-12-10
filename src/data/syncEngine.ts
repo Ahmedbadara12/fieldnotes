@@ -1,6 +1,6 @@
 import { MAX_ATTEMPTS, type OutboxEntry, type Task } from './types'
 import type { LocalRepo } from './db'
-import type { RemoteApi } from './remote'
+import { ConflictError, type RemoteApi } from './remote'
 
 const BASE_DELAY_MS = 500
 const MAX_DELAY_MS = 30_000
@@ -22,7 +22,8 @@ export function sortQueue(entries: OutboxEntry[]): OutboxEntry[] {
 export interface SyncContext {
   repo: Pick<LocalRepo, 'saveTask' | 'removeTask' | 'saveOutboxEntry' | 'removeOutboxEntry'>
   remote: RemoteApi
-  boardId: string
+  /** The workspace the board belongs to; every server call is scoped to it. */
+  workspaceId: string
   now?: number
 }
 
@@ -31,6 +32,8 @@ export interface SyncResult {
   retried: OutboxEntry[]
   abandoned: OutboxEntry[]
   removed: string[]
+  /** Tasks the server refused because someone else edited them first. */
+  conflicts: Conflict[]
 }
 
 /**
@@ -49,7 +52,7 @@ export async function processOutbox(
   ctx: SyncContext,
 ): Promise<SyncResult> {
   const now = ctx.now ?? Date.now()
-  const result: SyncResult = { synced: [], retried: [], abandoned: [], removed: [] }
+  const result: SyncResult = { synced: [], retried: [], abandoned: [], removed: [], conflicts: [] }
 
   for (const entry of sortQueue(entries.filter((item) => isDue(item, now)))) {
     const task = tasks[entry.taskId]
@@ -61,7 +64,7 @@ export async function processOutbox(
 
     try {
       if (entry.op === 'delete') {
-        if (task.remoteId) await ctx.remote.remove(task.remoteId)
+        if (task.remoteId) await ctx.remote.remove(task.remoteId, ctx.workspaceId)
         await ctx.repo.removeTask(task.id)
         await ctx.repo.removeOutboxEntry(entry.id)
         result.removed.push(task.id)
@@ -70,18 +73,27 @@ export async function processOutbox(
 
       const needsCreate = entry.op === 'create' || !task.remoteId
       if (needsCreate) {
-        const remoteId = await ctx.remote.create(task, ctx.boardId)
-        const synced: Task = { ...task, remoteId, syncState: 'synced' }
+        const { remoteId, serverVersion } = await ctx.remote.create(task, ctx.workspaceId)
+        const synced: Task = { ...task, remoteId, serverVersion, syncState: 'synced' }
         await ctx.repo.saveTask(synced)
         result.synced.push(synced)
       } else {
-        await ctx.remote.update(task.remoteId!, task)
-        const synced: Task = { ...task, syncState: 'synced' }
+        const { serverVersion } = await ctx.remote.update(task.remoteId!, task, ctx.workspaceId)
+        const synced: Task = { ...task, serverVersion, syncState: 'synced' }
         await ctx.repo.saveTask(synced)
         result.synced.push(synced)
       }
       await ctx.repo.removeOutboxEntry(entry.id)
-    } catch {
+    } catch (error) {
+      // A version conflict is not a transient failure: retrying would keep
+      // losing the same race. Park the task and let the person decide.
+      if (error instanceof ConflictError) {
+        const conflicted: Task = { ...task, syncState: 'conflict' }
+        await ctx.repo.saveTask(conflicted)
+        await ctx.repo.removeOutboxEntry(entry.id)
+        result.conflicts.push({ local: conflicted, remote: error.remote })
+        continue
+      }
       const attempts = entry.attempts + 1
       if (attempts >= MAX_ATTEMPTS) {
         const failed: Task = { ...task, syncState: 'error' }
@@ -124,15 +136,18 @@ export function mergeRemote(
 ): MergeResult {
   const result: MergeResult = { adopted: [], conflicts: [] }
   const localById = new Map(localTasks.map((task) => [task.id, task]))
+  const remoteByRemoteId = new Map(remoteTasks.map((task) => [task.remoteId ?? task.id, task]))
 
   for (const remote of remoteTasks) {
-    const local = localById.get(remote.id)
+    const local = localById.get(remote.id) ?? [...localById.values()].find((task) => task.remoteId === (remote.remoteId ?? remote.id))
     if (!local) {
       result.adopted.push(remote)
       continue
     }
-    const remoteIsNewer = remote.updatedAt > local.updatedAt
+    // The server's version number is the authority on who is behind.
+    const remoteIsNewer = remote.version > local.serverVersion
     if (!remoteIsNewer) continue
+    if (!remoteByRemoteId.has(remote.remoteId ?? remote.id)) continue
 
     if (pendingTaskIds.has(local.id)) {
       result.conflicts.push({ local, remote })

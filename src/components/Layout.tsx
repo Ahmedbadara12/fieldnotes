@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import SyncBadge from '../features/sync/SyncBadge'
+import UserMenu from './UserMenu'
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
@@ -23,6 +24,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/about">How it works</NavLink>
           </nav>
           <SyncBadge />
+          <UserMenu />
         </div>
       </header>
       <main id="main" className="main">
@@ -31,8 +33,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       <footer className="footer">
         <div className="container">
           <p>
-            Tasks are stored in IndexedDB on this device first. The demo sync backend is the public
-            restful-api.dev sandbox, so treat it as a sandbox and not as private storage.
+            Your tasks live in your account on the Fieldnotes server, with a copy in IndexedDB on
+            this device so the board keeps working offline.
           </p>
         </div>
       </footer>

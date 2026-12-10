@@ -38,6 +38,9 @@ export default function BoardPage() {
   const query = useAppSelector((state) => state.tasks.query)
   const priority = useAppSelector((state) => state.tasks.priority)
   const [formOpen, setFormOpen] = useState(false)
+  const workspace = useAppSelector((state) =>
+    state.auth.workspaces.find((item) => item.id === state.workspace.currentId),
+  )
 
   const tasks = useMemo(() => Object.values(items), [items])
   const groups = useMemo(() => groupTasks(tasks, query, priority), [tasks, query, priority])
@@ -53,11 +56,13 @@ export default function BoardPage() {
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1>Your board</h1>
+          <h1>{workspace?.name ?? 'Your board'}</h1>
           <p className="muted">
             {hydrated
-              ? `${total} task${total === 1 ? '' : 's'} on this device · ${done} done`
-              : 'Loading tasks from this device…'}
+              ? `${total} task${total === 1 ? '' : 's'} in this workspace · ${done} done${
+                  workspace ? ` · ${workspace.memberCount} member${workspace.memberCount === 1 ? '' : 's'} · you are ${workspace.role}` : ''
+                }`
+              : 'Loading this board…'}
           </p>
         </div>
         <div className="row">

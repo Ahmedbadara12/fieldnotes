@@ -14,6 +14,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     priority: 1,
     updatedAt: '2026-12-10T09:00:00.000Z',
     version: 1,
+    serverVersion: 1,
     syncState: 'synced',
     remoteId: 'remote-1',
     ...overrides,
@@ -41,7 +42,7 @@ describe('BoardPage', () => {
 
   it('reports the task count', () => {
     renderBoard()
-    expect(screen.getByText(/3 tasks on this device/)).toBeInTheDocument()
+    expect(screen.getByText(/3 tasks in this workspace/)).toBeInTheDocument()
   })
 
   it('filters by search text', async () => {

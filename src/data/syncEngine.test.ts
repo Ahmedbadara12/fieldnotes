@@ -13,6 +13,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     priority: 1,
     updatedAt: '2026-12-10T09:00:00.000Z',
     version: 1,
+    serverVersion: 1,
     syncState: 'pending',
     ...overrides,
   }
@@ -54,8 +55,8 @@ function makeRepo() {
 
 function makeRemote(overrides: Partial<RemoteApi> = {}) {
   const remote: RemoteApi = {
-    create: vi.fn(async () => 'remote-1'),
-    update: vi.fn(async () => {}),
+    create: vi.fn(async () => ({ remoteId: 'remote-1', serverVersion: 2 })),
+    update: vi.fn(async () => ({ serverVersion: 2 })),
     remove: vi.fn(async () => {}),
     list: vi.fn(async () => []),
     ...overrides,
@@ -91,7 +92,7 @@ describe('processOutbox', () => {
     const result = await processOutbox([makeEntry()], { 'task-1': makeTask() }, {
       repo,
       remote,
-      boardId: 'board-1',
+      workspaceId: 'workspace-1',
       now: 10,
     })
 
@@ -107,10 +108,10 @@ describe('processOutbox', () => {
     await processOutbox([makeEntry({ op: 'update' })], { 'task-1': makeTask({ remoteId: 'remote-9' }) }, {
       repo,
       remote,
-      boardId: 'board-1',
+      workspaceId: 'workspace-1',
       now: 10,
     })
-    expect(remote.update).toHaveBeenCalledWith('remote-9', expect.objectContaining({ id: 'task-1' }))
+    expect(remote.update).toHaveBeenCalledWith('remote-9', expect.objectContaining({ id: 'task-1' }), 'workspace-1')
     expect(remote.create).not.toHaveBeenCalled()
   })
 
@@ -120,10 +121,10 @@ describe('processOutbox', () => {
     const result = await processOutbox([makeEntry({ op: 'delete' })], { 'task-1': makeTask({ remoteId: 'remote-9' }) }, {
       repo,
       remote,
-      boardId: 'board-1',
+      workspaceId: 'workspace-1',
       now: 10,
     })
-    expect(remote.remove).toHaveBeenCalledWith('remote-9')
+    expect(remote.remove).toHaveBeenCalledWith('remote-9', 'workspace-1')
     expect(removed).toEqual(['task-1'])
     expect(result.removed).toEqual(['task-1'])
   })
@@ -134,7 +135,7 @@ describe('processOutbox', () => {
     const result = await processOutbox([makeEntry()], { 'task-1': makeTask() }, {
       repo,
       remote,
-      boardId: 'board-1',
+      workspaceId: 'workspace-1',
       now: 1000,
     })
     expect(result.retried[0]).toMatchObject({ attempts: 1, nextAttemptAt: 1500 })
@@ -147,7 +148,7 @@ describe('processOutbox', () => {
     const result = await processOutbox([makeEntry({ attempts: 4 })], { 'task-1': makeTask() }, {
       repo,
       remote,
-      boardId: 'board-1',
+      workspaceId: 'workspace-1',
       now: 1000,
     })
     expect(result.abandoned).toHaveLength(1)
@@ -160,7 +161,7 @@ describe('processOutbox', () => {
     const result = await processOutbox([makeEntry({ nextAttemptAt: 5000 })], { 'task-1': makeTask() }, {
       repo,
       remote,
-      boardId: 'board-1',
+      workspaceId: 'workspace-1',
       now: 1000,
     })
     expect(remote.create).not.toHaveBeenCalled()
@@ -169,9 +170,9 @@ describe('processOutbox', () => {
 })
 
 describe('mergeRemote', () => {
-  const local = makeTask({ updatedAt: '2026-12-10T09:00:00.000Z' })
-  const newerRemote = makeTask({ title: 'From the server', updatedAt: '2026-12-10T10:00:00.000Z' })
-  const olderRemote = makeTask({ title: 'Stale server copy', updatedAt: '2026-12-09T10:00:00.000Z' })
+  const local = makeTask({ updatedAt: '2026-12-10T09:00:00.000Z', serverVersion: 1 })
+  const newerRemote = makeTask({ title: 'From the server', updatedAt: '2026-12-10T10:00:00.000Z', version: 2, serverVersion: 2 })
+  const olderRemote = makeTask({ title: 'Stale server copy', updatedAt: '2026-12-09T10:00:00.000Z', version: 1, serverVersion: 1 })
 
   it('adopts a newer server copy when nothing is pending locally', () => {
     const result = mergeRemote([local], [newerRemote], new Set())

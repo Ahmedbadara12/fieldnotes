@@ -21,6 +21,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     priority: 1,
     updatedAt: '2026-12-10T09:00:00.000Z',
     version: 0,
+    serverVersion: 1,
     syncState: 'pending',
     ...overrides,
   }

@@ -1,73 +1,97 @@
-import type { RemoteRecord, Task } from './types'
+import { ApiClientError, api, type ApiTask } from '../app/apiClient'
+import type { Priority, Task, TaskStatus } from './types'
 
-export const REMOTE_BASE = 'https://api.restful-api.dev/objects'
-
+/**
+ * The remote side of the sync engine.
+ *
+ * Fieldnotes keeps the device as the source of truth for editing (IndexedDB +
+ * outbox) and uses the server for sharing and durability. That split is why
+ * this interface is small and why every call carries the workspace it belongs
+ * to: the server enforces membership, and a 404 here means "not your board".
+ */
 export interface RemoteApi {
-  create(task: Task, boardId: string): Promise<string>
-  update(remoteId: string, task: Task): Promise<void>
-  remove(remoteId: string): Promise<void>
-  list(boardId: string): Promise<Task[]>
+  create(task: Task, workspaceId: string): Promise<{ remoteId: string; serverVersion: number }>
+  update(remoteId: string, task: Task, workspaceId: string): Promise<{ serverVersion: number }>
+  remove(remoteId: string, workspaceId: string): Promise<void>
+  list(workspaceId: string): Promise<Task[]>
 }
 
-interface FetchLike {
-  (input: string, init?: RequestInit): Promise<Response>
+/** The server rejected the edit because someone else moved the task on first. */
+export class ConflictError extends Error {
+  readonly remote: Task
+
+  constructor(remote: Task) {
+    super('Someone else changed this task first')
+    this.name = 'ConflictError'
+    this.remote = remote
+  }
 }
 
-const prefix = (boardId: string) => `${boardId}::`
+const PRIORITY_TO_API: Record<Priority, ApiTask['priority']> = { 0: 'low', 1: 'normal', 2: 'high' }
+const PRIORITY_FROM_API: Record<ApiTask['priority'], Priority> = { low: 0, normal: 1, high: 2 }
 
-function toRecord(task: Task, boardId: string) {
-  return { name: `${prefix(boardId)}${task.id}`, data: { ...task, boardId } as unknown as Record<string, unknown> }
-}
-
-function fromRecord(record: RemoteRecord): Task | null {
-  const data = record.data as unknown as Task | undefined
-  if (!data || typeof data.id !== 'string' || typeof data.title !== 'string') return null
+export function toLocalTask(record: ApiTask): Task {
   return {
-    ...data,
+    id: record.id,
     remoteId: record.id,
+    title: record.title,
+    notes: record.notes,
+    status: record.status as TaskStatus,
+    priority: PRIORITY_FROM_API[record.priority] ?? 1,
+    updatedAt: record.updatedAt,
+    version: record.version,
+    serverVersion: record.version,
     syncState: 'synced',
   }
 }
 
-/**
- * The demo backend is the public restful-api.dev sandbox: real HTTP verbs, real
- * latency, real failures, no auth. Records are namespaced by a per-browser board
- * id so two visitors never share a board, and the whole adapter sits behind
- * RemoteApi so a real service can replace it without touching the sync engine.
- */
-export function createHttpRemote(fetchImpl: FetchLike = fetch, baseUrl = REMOTE_BASE): RemoteApi {
-  async function request(path: string, init?: RequestInit) {
-    const response = await fetchImpl(`${baseUrl}${path}`, {
-      ...init,
-      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-    })
-    if (!response.ok) {
-      throw new Error(`Remote responded ${response.status}`)
-    }
-    return response
-  }
-
+function toApiInput(task: Task) {
   return {
-    async create(task, boardId) {
-      const response = await request('', { method: 'POST', body: JSON.stringify(toRecord(task, boardId)) })
-      const record = (await response.json()) as RemoteRecord
-      return record.id
+    title: task.title,
+    notes: task.notes,
+    status: task.status,
+    priority: PRIORITY_TO_API[task.priority],
+  }
+}
+
+export function createApiRemote(): RemoteApi {
+  return {
+    async create(task, workspaceId) {
+      const { task: created } = await api.createTask(workspaceId, toApiInput(task))
+      return { remoteId: created.id, serverVersion: created.version }
     },
-    async update(remoteId, task) {
-      await request(`/${remoteId}`, { method: 'PUT', body: JSON.stringify(toRecord(task, task.remoteId ?? '')) })
+
+    async update(remoteId, task, workspaceId) {
+      try {
+        const { task: updated } = await api.updateTask(workspaceId, remoteId, {
+          version: task.serverVersion,
+          ...toApiInput(task),
+        })
+        return { serverVersion: updated.version }
+      } catch (error) {
+        if (error instanceof ApiClientError && error.code === 'version_conflict') {
+          const current = (error.details as { task?: ApiTask } | undefined)?.task
+          if (current) throw new ConflictError(toLocalTask(current))
+        }
+        throw error
+      }
     },
-    async remove(remoteId) {
-      await request(`/${remoteId}`, { method: 'DELETE' })
+
+    async remove(remoteId, workspaceId) {
+      try {
+        await api.deleteTask(workspaceId, remoteId)
+      } catch (error) {
+        // Already gone is the outcome we wanted.
+        if (error instanceof ApiClientError && error.status === 404) return
+        throw error
+      }
     },
-    async list(boardId) {
-      const response = await request('')
-      const records = (await response.json()) as RemoteRecord[]
-      return records
-        .filter((record) => typeof record.name === 'string' && record.name.startsWith(prefix(boardId)))
-        .map(fromRecord)
-        .filter((task): task is Task => task !== null)
+
+    async list(workspaceId) {
+      const { tasks } = await api.listTasks(workspaceId)
+      return tasks.map(toLocalTask)
     },
   }
 }
 
-export const httpRemote = createHttpRemote()
+export const apiRemote = createApiRemote()

@@ -1,6 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
-import { remoteAdopted } from '../tasks/tasksSlice'
+import { remoteAdopted, resetBoardState } from '../tasks/tasksSlice'
 import { flushOutbox, hydrateBoard, pullRemote } from '../tasks/thunks'
 import { subscribeToBroadcast } from './broadcast'
 import { onlineChanged, selectSync } from './syncSlice'
@@ -15,10 +15,20 @@ const FLUSH_INTERVAL_MS = 15_000
 export default function SyncProvider({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch()
   const { online } = useAppSelector(selectSync)
+  const status = useAppSelector((state) => state.auth.status)
+  const workspaceId = useAppSelector((state) => state.workspace.currentId)
+  const hydratedFor = useRef<string | null>(null)
 
+  // Load this workspace's cached board once the session is known. Switching
+  // workspaces clears the in-memory board before the next one loads, so one
+  // team's tasks never flash up on another team's screen.
   useEffect(() => {
+    if (status !== 'authenticated' || !workspaceId) return
+    if (hydratedFor.current === workspaceId) return
+    hydratedFor.current = workspaceId
+    dispatch(resetBoardState())
     void dispatch(hydrateBoard())
-  }, [dispatch])
+  }, [status, workspaceId, dispatch])
 
   useEffect(() => {
     function handleOnline() {

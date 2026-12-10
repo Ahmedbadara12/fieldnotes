@@ -29,7 +29,7 @@ export default function AboutPage() {
           <li>Every failed push increments an attempt counter and schedules the next try with exponential backoff (500 ms, 1 s, 2 s … capped at 30 s).</li>
           <li>After five failed attempts the task is marked <strong>Not synced</strong> instead of retrying forever.</li>
           <li>A queued create is never lost: if the record already exists remotely the push becomes an update, and an update without a remote id becomes a create.</li>
-          <li>When a pull finds a newer server copy while this device still has unsent edits, the app asks which version to keep rather than guessing.</li>
+          <li>Each push carries the version the server last confirmed. If someone else saved first, the server answers 409 with their version and the app asks which one to keep instead of overwriting silently.</li>
           <li>Two open tabs stay in step through a BroadcastChannel, with no server round trip.</li>
         </ul>
       </section>
@@ -37,10 +37,10 @@ export default function AboutPage() {
       <section className="card stack">
         <h2>What is stored where</h2>
         <p className="muted">
-          Tasks and the outbox live in IndexedDB on this device. The sync backend is the public
-          restful-api.dev sandbox, namespaced by a per-browser board id, so do not put anything
-          private in it. The service worker caches the app shell, so the board opens with no
-          connection at all.
+          Tasks and the outbox live in IndexedDB on this device, in a database per workspace. The
+          server is the Fieldnotes API: Postgres behind session auth, with every request scoped to
+          a workspace you are a member of. The service worker caches the app shell, so the board
+          opens with no connection at all, and queued edits push when the network comes back.
         </p>
         <p>
           <Link to="/">Back to the board</Link>
