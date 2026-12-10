@@ -180,9 +180,22 @@ versions instead of guessing.
 - The database connection string lives only in Vercel environment variables (and a local `.env.local`
   that is gitignored). It is never in the repo, the README or a screenshot.
 
+## Languages
+
+The interface ships in English and Arabic. The switch sits in the header and the choice is saved in
+`localStorage`; with no saved choice the browser's language decides, so an Arabic browser opens in
+Arabic. Switching sets `lang` and `dir` on `<html>`, which is what actually mirrors the layout, and
+the stylesheet uses logical properties (`inset-inline-start`, `margin-inline-start`,
+`border-inline-start`) so the mirroring needs no separate RTL stylesheet. Dates format through
+`Intl` per locale, and keep Latin digits in Arabic on purpose: Arabic-Indic numerals next to Latin
+counts and ids in the same sentence read as two numbering systems.
+
+Validation messages come from the same dictionary, so the Zod schemas are built per locale rather
+than holding English strings at module scope.
+
 ## Tests
 
-78 tests across 12 files:
+85 tests across 13 files:
 
 - `server/__tests__/api.test.ts` — the API against an in-process Postgres: register/login/logout,
   weak passwords, duplicate emails, workspace isolation for reads, writes and comments, owner-only
@@ -202,6 +215,7 @@ versions instead of guessing.
 - `components/Presence.test.tsx` — alone vs. teammates named.
 - `components/RouteAnnouncer.test.tsx` — per-route document title and focus moved to `main`.
 - `pages/BoardPage.test.tsx` — columns, counts, search, priority filter, moving a card, adding a task.
+- `features/locale/locale.test.tsx` — switching language flips `lang`/`dir`, persists the choice, restores it on load, and translates the chrome.
 
 ## Known limits, stated plainly
 

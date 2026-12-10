@@ -1,8 +1,10 @@
 import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { useT } from '../app/useT'
 import { logoutUser } from '../features/auth/authSlice'
 import { workspaceSelected } from '../features/workspace/workspaceSlice'
 
 export default function UserMenu() {
+  const t = useT()
   const dispatch = useAppDispatch()
   const user = useAppSelector((state) => state.auth.user)
   const workspaces = useAppSelector((state) => state.auth.workspaces)
@@ -15,7 +17,7 @@ export default function UserMenu() {
       {workspaces.length > 1 ? (
         <div className="field field--inline">
           <label className="sr-only" htmlFor="workspace-switcher">
-            Workspace
+            {t('auth.workspace')}
           </label>
           <select
             id="workspace-switcher"
@@ -37,7 +39,7 @@ export default function UserMenu() {
         {user.displayName}
       </span>
       <button type="button" className="btn btn--ghost" onClick={() => void dispatch(logoutUser())}>
-        Sign out
+        {t('common.signOut')}
       </button>
     </div>
   )

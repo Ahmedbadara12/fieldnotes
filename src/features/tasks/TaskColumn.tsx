@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { STATUS_LABELS, type Task, type TaskStatus } from '../../data/types'
+import { useT } from '../../app/useT'
+import type { Task, TaskStatus } from '../../data/types'
 import TaskCard from './TaskCard'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default function TaskColumn({ status, tasks, onMove, onDelete, onDropTask }: Props) {
+  const t = useT()
   const [over, setOver] = useState(false)
 
   return (
@@ -30,12 +32,12 @@ export default function TaskColumn({ status, tasks, onMove, onDelete, onDropTask
       }}
     >
       <header className="column__head">
-        <h2 id={`column-${status}`}>{STATUS_LABELS[status]}</h2>
+        <h2 id={`column-${status}`}>{t(`status.${status}`)}</h2>
         <span className="pill">{tasks.length}</span>
       </header>
       <div className="column__body">
         {tasks.length === 0 ? (
-          <p className="muted column__empty">Nothing here. Drag a task in, or add one.</p>
+          <p className="muted column__empty">{t('board.emptyColumn')}</p>
         ) : (
           tasks.map((task) => (
             <TaskCard key={task.id} task={task} onMove={onMove} onDelete={onDelete} onDragStart={() => {}} />

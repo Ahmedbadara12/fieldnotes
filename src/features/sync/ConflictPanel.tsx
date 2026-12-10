@@ -1,6 +1,6 @@
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
+import { useT } from '../../app/useT'
 import { formatDateTime } from '../../lib/format'
-import { STATUS_LABELS } from '../../data/types'
 import { selectAllTasks, selectConflicts } from '../tasks/tasksSlice'
 import { resolveConflict } from '../tasks/thunks'
 
@@ -11,6 +11,8 @@ import { resolveConflict } from '../tasks/thunks'
  * not meaningful choices when you cannot see what differs.
  */
 export default function ConflictPanel() {
+  const t = useT()
+  const locale = useAppSelector((state) => state.locale.locale)
   const dispatch = useAppDispatch()
   const conflicts = useAppSelector(selectConflicts)
   const items = useAppSelector(selectAllTasks)
@@ -19,11 +21,8 @@ export default function ConflictPanel() {
 
   return (
     <section className="card conflict" aria-labelledby="conflict-heading">
-      <h2 id="conflict-heading">Two versions of the same task</h2>
-      <p className="muted">
-        Someone else saved these while your copy still had changes waiting. Pick the version to keep;
-        the other one is discarded.
-      </p>
+      <h2 id="conflict-heading">{t('conflict.heading')}</h2>
+      <p className="muted">{t('conflict.intro')}</p>
       <ul className="conflict__list">
         {entries.map(([localId, remote]) => {
           const local = items[localId]
@@ -32,24 +31,30 @@ export default function ConflictPanel() {
               <h3>{remote.title}</h3>
               <div className="conflict__compare">
                 <div>
-                  <p className="conflict__label">Your version</p>
+                  <p className="conflict__label">{t('conflict.yourVersion')}</p>
                   {local ? (
                     <>
                       <p>{local.title}</p>
                       <p className="muted">
-                        {STATUS_LABELS[local.status]} · edited {formatDateTime(local.updatedAt)}
+                        {t('task.metaShort', {
+                          status: t(`status.${local.status}`),
+                          time: formatDateTime(local.updatedAt, locale),
+                        })}
                       </p>
                       {local.notes ? <p className="muted">{local.notes}</p> : null}
                     </>
                   ) : (
-                    <p className="muted">This device no longer has a copy.</p>
+                    <p className="muted">{t('conflict.noLocal')}</p>
                   )}
                 </div>
                 <div>
-                  <p className="conflict__label">Server version</p>
+                  <p className="conflict__label">{t('conflict.serverVersion')}</p>
                   <p>{remote.title}</p>
                   <p className="muted">
-                    {STATUS_LABELS[remote.status]} · saved {formatDateTime(remote.updatedAt)}
+                    {t('conflict.savedAt', {
+                      status: t(`status.${remote.status}`),
+                      time: formatDateTime(remote.updatedAt, locale),
+                    })}
                   </p>
                   {remote.notes ? <p className="muted">{remote.notes}</p> : null}
                 </div>
@@ -60,14 +65,14 @@ export default function ConflictPanel() {
                   className="btn btn--primary btn--sm"
                   onClick={() => void dispatch(resolveConflict(localId, 'local'))}
                 >
-                  Keep my version
+                  {t('conflict.keepMine')}
                 </button>
                 <button
                   type="button"
                   className="btn btn--sm"
                   onClick={() => void dispatch(resolveConflict(localId, 'remote'))}
                 >
-                  Take the server version
+                  {t('conflict.takeTheirs')}
                 </button>
               </div>
             </li>

@@ -19,6 +19,9 @@
   --radius-sm: 9px;
   --shadow: 0 16px 36px rgba(3, 7, 18, 0.45);
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* Arabic falls back to the system Arabic faces rather than a Latin font's
+     Arabic glyphs, which are cramped at small sizes. */
+  --font-ar: 'Noto Naskh Arabic', 'Segoe UI', 'Geeza Pro', 'Dubai', 'Tahoma', system-ui, sans-serif;
 }
 
 * {
@@ -88,7 +91,7 @@ a:hover {
 
 .skip-link {
   position: absolute;
-  left: -9999px;
+  inset-inline-start: -9999px;
   background: var(--accent);
   color: #04121c;
   padding: 0.55rem 1rem;
@@ -97,7 +100,7 @@ a:hover {
 }
 
 .skip-link:focus {
-  left: 0;
+  inset-inline-start: 0;
 }
 
 .shell {
@@ -516,7 +519,7 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .user-menu__name {
@@ -572,8 +575,8 @@ textarea.input,
 }
 
 .comment-list li {
-  border-left: 2px solid var(--border);
-  padding-left: 0.75rem;
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 0.75rem;
 }
 
 .comment-list__meta {
@@ -609,3 +612,46 @@ textarea.input,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* --- language switch -------------------------------------------------- */
+
+:root[lang='ar'] {
+  font-family: var(--font-ar);
+  /* Arabic script sits lower and needs more line height than Latin at the
+     same size, so the whole page gets it rather than a per-component patch. */
+  line-height: 1.75;
+}
+
+:root[lang='ar'] .brand,
+:root[lang='ar'] .sync__time,
+:root[lang='ar'] .user-menu__name {
+  letter-spacing: normal;
+}
+
+.lang {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.lang__btn {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: 0.3rem 0.65rem;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.lang__btn:hover {
+  color: var(--text);
+}
+
+.lang__btn--active {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+

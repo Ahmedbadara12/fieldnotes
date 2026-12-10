@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { PRIORITY_LABELS, STATUS_LABELS, type Priority, type TaskStatus } from '../../data/types'
-import { taskFormSchema, toFormValues, toTaskInput, type TaskFormValues } from './schema'
+import { useT } from '../../app/useT'
+import type { Priority, TaskStatus } from '../../data/types'
+import { makeTaskFormSchema, toFormValues, toTaskInput, type TaskFormValues } from './schema'
 import type { TaskInput } from './thunks'
 
 interface Props {
@@ -12,13 +13,19 @@ interface Props {
   onCancel: () => void
 }
 
+const STATUSES: TaskStatus[] = ['backlog', 'today', 'done']
+const PRIORITIES: Priority[] = [0, 1, 2]
+
 export default function TaskForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+  const t = useT()
+  const schema = useMemo(() => makeTaskFormSchema(t), [t])
+
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<TaskFormValues>({
-    resolver: zodResolver(taskFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: toFormValues(initial),
   })
   const titleRef = useRef<HTMLInputElement | null>(null)
@@ -36,7 +43,7 @@ export default function TaskForm({ initial, submitLabel, onSubmit, onCancel }: P
     >
       <div className="field">
         <label className="field__label" htmlFor="task-title">
-          Title
+          {t('form.title')}
         </label>
         <input
           id="task-title"
@@ -58,7 +65,7 @@ export default function TaskForm({ initial, submitLabel, onSubmit, onCancel }: P
 
       <div className="field">
         <label className="field__label" htmlFor="task-notes">
-          Notes
+          {t('form.notes')}
         </label>
         <textarea
           id="task-notes"
@@ -77,24 +84,24 @@ export default function TaskForm({ initial, submitLabel, onSubmit, onCancel }: P
       <div className="row">
         <div className="field" style={{ flex: '1 1 140px' }}>
           <label className="field__label" htmlFor="task-status">
-            Column
+            {t('form.column')}
           </label>
           <select id="task-status" className="select" {...register('status')}>
-            {(Object.keys(STATUS_LABELS) as TaskStatus[]).map((status) => (
+            {STATUSES.map((status) => (
               <option key={status} value={status}>
-                {STATUS_LABELS[status]}
+                {t(`status.${status}`)}
               </option>
             ))}
           </select>
         </div>
         <div className="field" style={{ flex: '1 1 140px' }}>
           <label className="field__label" htmlFor="task-priority">
-            Priority
+            {t('form.priority')}
           </label>
           <select id="task-priority" className="select" {...register('priority')}>
-            {([0, 1, 2] as Priority[]).map((priority) => (
+            {PRIORITIES.map((priority) => (
               <option key={priority} value={String(priority)}>
-                {PRIORITY_LABELS[priority]}
+                {t(priority === 0 ? 'priority.low' : priority === 1 ? 'priority.normal' : 'priority.high')}
               </option>
             ))}
           </select>
@@ -106,7 +113,7 @@ export default function TaskForm({ initial, submitLabel, onSubmit, onCancel }: P
           {submitLabel}
         </button>
         <button type="button" className="btn" onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </form>

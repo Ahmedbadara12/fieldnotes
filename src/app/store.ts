@@ -3,6 +3,7 @@ import tasksReducer from '../features/tasks/tasksSlice'
 import syncReducer from '../features/sync/syncSlice'
 import authReducer from '../features/auth/authSlice'
 import workspaceReducer from '../features/workspace/workspaceSlice'
+import localeReducer from '../features/locale/localeSlice'
 
 export const store = configureStore({
   reducer: {
@@ -10,6 +11,7 @@ export const store = configureStore({
     sync: syncReducer,
     auth: authReducer,
     workspace: workspaceReducer,
+    locale: localeReducer,
   },
 })
 

@@ -7,17 +7,25 @@ import tasksReducer, { type TasksState } from '../features/tasks/tasksSlice'
 import syncReducer, { type SyncStatusState } from '../features/sync/syncSlice'
 import authReducer, { type AuthState } from '../features/auth/authSlice'
 import workspaceReducer, { type WorkspaceState } from '../features/workspace/workspaceSlice'
+import localeReducer, { type LocaleState } from '../features/locale/localeSlice'
 
 export interface PreloadedState {
   tasks?: Partial<TasksState>
   sync?: Partial<SyncStatusState>
   auth?: Partial<AuthState>
   workspace?: Partial<WorkspaceState>
+  locale?: Partial<LocaleState>
 }
 
 export function makeStore(preloaded?: PreloadedState) {
   return configureStore({
-    reducer: { tasks: tasksReducer, sync: syncReducer, auth: authReducer, workspace: workspaceReducer },
+    reducer: {
+      tasks: tasksReducer,
+      sync: syncReducer,
+      auth: authReducer,
+      workspace: workspaceReducer,
+      locale: localeReducer,
+    },
     preloadedState: {
       tasks: { ...(tasksReducer(undefined, { type: 'init' }) as TasksState), ...preloaded?.tasks },
       sync: { ...(syncReducer(undefined, { type: 'init' }) as SyncStatusState), ...preloaded?.sync },
@@ -29,6 +37,8 @@ export function makeStore(preloaded?: PreloadedState) {
         ...preloaded?.auth,
       },
       workspace: { currentId: 'workspace-1', ...preloaded?.workspace },
+      // Tests run in English unless a test asks for Arabic.
+      locale: { ...(localeReducer(undefined, { type: 'init' }) as LocaleState), locale: 'en' as const, ...preloaded?.locale },
     },
   })
 }

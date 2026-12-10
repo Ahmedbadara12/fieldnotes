@@ -1,19 +1,24 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { useT } from '../app/useT'
+import type { Translate } from '../app/useT'
 import { errorCleared, loginUser } from '../features/auth/authSlice'
 
-const schema = z.object({
-  email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
-})
+function makeSchema(t: Translate) {
+  return z.object({
+    email: z.string().min(1, t('auth.errEmailRequired')).email(t('auth.errEmailInvalid')),
+    password: z.string().min(1, t('auth.errPasswordRequired')),
+  })
+}
 
-type LoginValues = z.infer<typeof schema>
+type LoginValues = z.infer<ReturnType<typeof makeSchema>>
 
 export default function LoginPage() {
+  const t = useT()
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const location = useLocation()
@@ -22,6 +27,7 @@ export default function LoginPage() {
   const serverError = useAppSelector((state) => state.auth.error)
 
   const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const schema = useMemo(() => makeSchema(t), [t])
 
   const {
     register,
@@ -43,8 +49,8 @@ export default function LoginPage() {
     <section className="stack" aria-labelledby="login-heading">
       <div className="page-head">
         <div>
-          <h1 id="login-heading">Sign in</h1>
-          <p className="muted">Your board is stored in your account, so it follows you between devices.</p>
+          <h1 id="login-heading">{t('auth.signIn')}</h1>
+          <p className="muted">{t('auth.signInSubtitle')}</p>
         </div>
       </div>
 
@@ -56,13 +62,13 @@ export default function LoginPage() {
         ) : null}
 
         <div className="field">
-          <label htmlFor="email">Email</label>
+          <label htmlFor="email">{t('auth.email')}</label>
           <input id="email" className="input" type="email" autoComplete="email" {...register('email')} />
           {errors.email ? <p className="field__error">{errors.email.message}</p> : null}
         </div>
 
         <div className="field">
-          <label htmlFor="password">Password</label>
+          <label htmlFor="password">{t('auth.password')}</label>
           <input
             id="password"
             className="input"
@@ -75,9 +81,9 @@ export default function LoginPage() {
 
         <div className="row">
           <button type="submit" className="btn btn--primary" disabled={submitting}>
-            {submitting ? 'Signing in…' : 'Sign in'}
+            {submitting ? t('auth.signingIn') : t('auth.signIn')}
           </button>
-          <Link to="/register">Create an account</Link>
+          <Link to="/register">{t('auth.needAccount')}</Link>
         </div>
       </form>
     </section>

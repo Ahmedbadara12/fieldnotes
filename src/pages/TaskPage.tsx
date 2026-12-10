@@ -2,14 +2,30 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError, api, type ApiComment } from '../app/apiClient'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { useT } from '../app/useT'
 import TaskForm from '../features/tasks/TaskForm'
 import { selectAllTasks } from '../features/tasks/tasksSlice'
 import { deleteTask, saveTask, type TaskInput } from '../features/tasks/thunks'
-import { PRIORITY_LABELS, STATUS_LABELS } from '../data/types'
+import type { MessageKey } from '../lib/i18n'
 import { formatDateTime } from '../lib/format'
 
+const SYNC_KEY: Record<string, MessageKey> = {
+  synced: 'card.synced',
+  pending: 'card.pending',
+  conflict: 'card.conflict',
+  error: 'card.error',
+}
+
+const PRIORITY_KEY: Record<0 | 1 | 2, MessageKey> = {
+  0: 'priority.low',
+  1: 'priority.normal',
+  2: 'priority.high',
+}
+
 export default function TaskPage() {
+  const t = useT()
   const { id = '' } = useParams()
+  const locale = useAppSelector((state) => state.locale.locale)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const task = useAppSelector(selectAllTasks)[id]
@@ -33,20 +49,20 @@ export default function TaskPage() {
         if (!cancelled) setComments(result.comments)
       })
       .catch(() => {
-        if (!cancelled) setCommentError('Comments could not be loaded right now.')
+        if (!cancelled) setCommentError(t('task.errLoadComments'))
       })
     return () => {
       cancelled = true
     }
-  }, [workspaceId, remoteId, online])
+  }, [workspaceId, remoteId, online, t])
 
   if (!task) {
     return (
       <div className="card">
-        <h1>{hydrated ? 'That task is not on this board' : 'Loading task…'}</h1>
+        <h1>{hydrated ? t('task.notFound') : t('task.loading')}</h1>
         {hydrated ? (
           <p>
-            It may have been deleted here or by someone else. <Link to="/">Back to the board</Link>
+            {t('task.notFoundBody')} <Link to="/">{t('task.backToBoard')}</Link>
           </p>
         ) : null}
       </div>
@@ -70,9 +86,7 @@ export default function TaskPage() {
       setDraft('')
     } catch (error) {
       setCommentError(
-        error instanceof ApiClientError && error.status === 401
-          ? 'Your session expired. Sign in again to comment.'
-          : 'That comment did not go through. Try again.',
+        error instanceof ApiClientError && error.status === 401 ? t('task.errSession') : t('task.errComment'),
       )
     } finally {
       setPosting(false)
@@ -82,39 +96,44 @@ export default function TaskPage() {
   return (
     <div className="stack">
       <p className="muted">
-        <Link to="/">Board</Link> / {task.title}
+        <Link to="/">{t('task.breadcrumb')}</Link> / {task.title}
       </p>
       <div className="card">
         <h1>{task.title}</h1>
         <p className="muted">
-          {STATUS_LABELS[task.status]} · {PRIORITY_LABELS[task.priority]} priority · version{' '}
-          {task.version} · edited {formatDateTime(task.updatedAt)} · {task.syncState}
-          {task.remoteId ? ` · remote ${task.remoteId.slice(0, 8)}` : ''}
+          {t('task.meta', {
+            status: t(`status.${task.status}`),
+            priority: t(PRIORITY_KEY[task.priority]),
+            version: task.version,
+            time: formatDateTime(task.updatedAt, locale),
+            sync: t(SYNC_KEY[task.syncState] ?? 'card.synced'),
+          })}
+          {task.remoteId ? ` · ${t('task.remote', { id: task.remoteId.slice(0, 8) })}` : ''}
         </p>
         {task.notes ? <p>{task.notes}</p> : null}
       </div>
 
-      <section aria-label="Edit task">
+      <section aria-label={t('task.editRegion')}>
         <TaskForm
           initial={task}
-          submitLabel="Save changes"
+          submitLabel={t('form.save')}
           onSubmit={handleSubmit}
           onCancel={() => navigate('/')}
         />
       </section>
 
       <section className="card stack" aria-labelledby="comments-heading">
-        <h2 id="comments-heading">Comments</h2>
+        <h2 id="comments-heading">{t('task.comments')}</h2>
         {!remoteId ? (
-          <p className="muted">Comments unlock once this task reaches the server.</p>
+          <p className="muted">{t('task.commentsLocked')}</p>
         ) : (
           <>
-            {comments.length === 0 ? <p className="muted">No comments yet.</p> : null}
+            {comments.length === 0 ? <p className="muted">{t('task.noComments')}</p> : null}
             <ul className="comment-list">
               {comments.map((comment) => (
                 <li key={comment.id}>
                   <p className="comment-list__meta">
-                    {comment.authorName} · {formatDateTime(comment.createdAt)}
+                    {comment.authorName} · {formatDateTime(comment.createdAt, locale)}
                   </p>
                   <p>{comment.body}</p>
                 </li>
@@ -127,7 +146,7 @@ export default function TaskPage() {
                 </p>
               ) : null}
               <div className="field">
-                <label htmlFor="comment">Add a comment</label>
+                <label htmlFor="comment">{t('task.addComment')}</label>
                 <textarea
                   id="comment"
                   className="input"
@@ -139,7 +158,7 @@ export default function TaskPage() {
               </div>
               <div className="row">
                 <button type="submit" className="btn btn--primary" disabled={posting || !draft.trim()}>
-                  {posting ? 'Posting…' : 'Post comment'}
+                  {posting ? t('task.posting') : t('task.postComment')}
                 </button>
               </div>
             </form>
@@ -156,7 +175,7 @@ export default function TaskPage() {
             navigate('/')
           }}
         >
-          Delete this task
+          {t('task.delete')}
         </button>
       </div>
     </div>

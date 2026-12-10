@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import AuthBootstrap from './app/AuthBootstrap'
 import RouteAnnouncer from './components/RouteAnnouncer'
+import LocaleSync from './features/locale/LocaleSync'
 import RequireAuth from './features/auth/RequireAuth'
 import SyncProvider from './features/sync/SyncProvider'
 
@@ -18,6 +19,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
+        <LocaleSync />
         <AuthBootstrap />
         <RouteAnnouncer />
         <SyncProvider>

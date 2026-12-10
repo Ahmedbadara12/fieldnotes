@@ -42,7 +42,7 @@ describe('BoardPage', () => {
 
   it('reports the task count', () => {
     renderBoard()
-    expect(screen.getByText(/3 tasks in this workspace/)).toBeInTheDocument()
+    expect(screen.getByText(/3 tasks · 1 done · 1 member · you are owner/)).toBeInTheDocument()
   })
 
   it('announces a move for screen reader users', async () => {

@@ -1,18 +1,22 @@
 import { z } from 'zod'
+import type { Translate } from '../../app/useT'
+import { translate } from '../../lib/i18n'
 import type { TaskInput } from './thunks'
 
-export const taskFormSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(3, 'A title needs at least 3 characters')
-    .max(120, 'Keep the title under 120 characters'),
-  notes: z.string().max(1000, 'Notes are limited to 1000 characters'),
-  status: z.enum(['backlog', 'today', 'done']),
-  priority: z.enum(['0', '1', '2']),
-})
+/** Validation messages are user-facing text, so the schema is built per locale. */
+export function makeTaskFormSchema(t: Translate) {
+  return z.object({
+    title: z.string().trim().min(3, t('form.errTitleMin')).max(120, t('form.errTitleMax')),
+    notes: z.string().max(1000, t('form.errNotesMax')),
+    status: z.enum(['backlog', 'today', 'done']),
+    priority: z.enum(['0', '1', '2']),
+  })
+}
 
-export type TaskFormValues = z.infer<typeof taskFormSchema>
+export type TaskFormSchema = ReturnType<typeof makeTaskFormSchema>
+export type TaskFormValues = z.infer<TaskFormSchema>
+
+export const taskFormSchema = makeTaskFormSchema((key) => translate('en', key))
 
 export function toTaskInput(values: TaskFormValues, id?: string): TaskInput {
   return {

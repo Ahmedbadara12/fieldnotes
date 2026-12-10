@@ -3,12 +3,16 @@ import type { ReactNode } from 'react'
 import SyncBadge from '../features/sync/SyncBadge'
 import UserMenu from './UserMenu'
 import Presence from './Presence'
+import LanguageToggle from './LanguageToggle'
+import { useT } from '../app/useT'
 
 export default function Layout({ children }: { children: ReactNode }) {
+  const t = useT()
+
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
-        Skip to content
+        {t('common.skip')}
       </a>
       <header className="header">
         <div className="container header__inner">
@@ -18,14 +22,15 @@ export default function Layout({ children }: { children: ReactNode }) {
             </span>
             Fieldnotes
           </NavLink>
-          <nav className="nav" aria-label="Main">
+          <nav className="nav" aria-label={t('nav.main')}>
             <NavLink to="/" end>
-              Board
+              {t('nav.board')}
             </NavLink>
-            <NavLink to="/about">How it works</NavLink>
+            <NavLink to="/about">{t('nav.howItWorks')}</NavLink>
           </nav>
           <SyncBadge />
           <Presence />
+          <LanguageToggle />
           <UserMenu />
         </div>
       </header>
@@ -34,10 +39,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </main>
       <footer className="footer">
         <div className="container">
-          <p>
-            Your tasks live in your account on the Fieldnotes server, with a copy in IndexedDB on
-            this device so the board keeps working offline.
-          </p>
+          <p>{t('footer.note')}</p>
         </div>
       </footer>
     </div>

@@ -1,25 +1,32 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { useT } from '../app/useT'
+import type { Translate } from '../app/useT'
 import { errorCleared, registerUser } from '../features/auth/authSlice'
 
-const schema = z.object({
-  displayName: z.string().max(60, 'Keep the name under 60 characters').optional(),
-  email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
-  password: z.string().min(10, 'Use at least 10 characters'),
-})
+function makeSchema(t: Translate) {
+  return z.object({
+    displayName: z.string().max(60, t('auth.errNameMax')).optional(),
+    email: z.string().min(1, t('auth.errEmailRequired')).email(t('auth.errEmailInvalid')),
+    password: z.string().min(10, t('auth.errPasswordMin')),
+  })
+}
 
-type RegisterValues = z.infer<typeof schema>
+type RegisterValues = z.infer<ReturnType<typeof makeSchema>>
 
 export default function RegisterPage() {
+  const t = useT()
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const status = useAppSelector((state) => state.auth.status)
   const submitting = useAppSelector((state) => state.auth.submitting)
   const serverError = useAppSelector((state) => state.auth.error)
+
+  const schema = useMemo(() => makeSchema(t), [t])
 
   const {
     register,
@@ -44,8 +51,8 @@ export default function RegisterPage() {
     <section className="stack" aria-labelledby="register-heading">
       <div className="page-head">
         <div>
-          <h1 id="register-heading">Create your account</h1>
-          <p className="muted">You get your own board straight away, and you can invite teammates by email.</p>
+          <h1 id="register-heading">{t('auth.createTitle')}</h1>
+          <p className="muted">{t('auth.createSubtitle')}</p>
         </div>
       </div>
 
@@ -57,19 +64,19 @@ export default function RegisterPage() {
         ) : null}
 
         <div className="field">
-          <label htmlFor="displayName">Name (optional)</label>
+          <label htmlFor="displayName">{t('auth.name')}</label>
           <input id="displayName" className="input" autoComplete="name" {...register('displayName')} />
           {errors.displayName ? <p className="field__error">{errors.displayName.message}</p> : null}
         </div>
 
         <div className="field">
-          <label htmlFor="email">Email</label>
+          <label htmlFor="email">{t('auth.email')}</label>
           <input id="email" className="input" type="email" autoComplete="email" {...register('email')} />
           {errors.email ? <p className="field__error">{errors.email.message}</p> : null}
         </div>
 
         <div className="field">
-          <label htmlFor="password">Password</label>
+          <label htmlFor="password">{t('auth.password')}</label>
           <input
             id="password"
             className="input"
@@ -82,9 +89,9 @@ export default function RegisterPage() {
 
         <div className="row">
           <button type="submit" className="btn btn--primary" disabled={submitting}>
-            {submitting ? 'Creating account…' : 'Create account'}
+            {submitting ? t('auth.creating') : t('auth.createAccount')}
           </button>
-          <Link to="/login">I already have an account</Link>
+          <Link to="/login">{t('auth.haveAccount')}</Link>
         </div>
       </form>
     </section>
