@@ -143,8 +143,17 @@ export const api = {
       body: JSON.stringify({ body }),
     }),
 
-  listEvents: (workspaceId: string, since = 0) =>
-    request<{ events: ApiEvent[] }>(`/workspaces/${workspaceId}/events?since=${since}`),
+  listEvents: (workspaceId: string, since = 0, waitSeconds = 0) =>
+    request<{ events: ApiEvent[]; cursor: number }>(
+      `/workspaces/${workspaceId}/events?since=${since}&wait=${waitSeconds}`,
+    ),
+
+  /** Heartbeat that also returns who else has the board open right now. */
+  beaconPresence: (workspaceId: string) =>
+    request<{ present: { userId: string; displayName: string; lastSeen: string }[] }>(
+      `/workspaces/${workspaceId}/presence`,
+      { method: 'POST' },
+    ),
 
   listMembers: (workspaceId: string) =>
     request<{ members: ApiMember[] }>(`/workspaces/${workspaceId}/members`),

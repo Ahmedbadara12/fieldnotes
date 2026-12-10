@@ -112,10 +112,12 @@ const tasksSlice = createSlice({
         delete state.conflicts[task.id]
       }
     },
-    conflictsDetected(state, action: PayloadAction<Task[]>) {
-      for (const remote of action.payload) {
-        state.conflicts[remote.id] = remote
-        const local = state.items[remote.id]
+    conflictsDetected(state, action: PayloadAction<{ localId: string; remote: Task }[]>) {
+      for (const { localId, remote } of action.payload) {
+        // Keyed by the local id: a task created on this device has a different
+        // id from the server's, and the panel has to resolve the local one.
+        state.conflicts[localId] = remote
+        const local = state.items[localId]
         if (local) local.syncState = 'conflict'
       }
     },
@@ -123,16 +125,20 @@ const tasksSlice = createSlice({
       const remote = state.conflicts[action.payload.id]
       delete state.conflicts[action.payload.id]
       if (!remote) return
+      const localId = action.payload.id
       if (action.payload.resolution === 'remote') {
-        state.items[remote.id] = { ...remote, syncState: 'synced' }
-        state.outbox = state.outbox.filter((entry) => entry.taskId !== remote.id)
+        state.items[localId] = { ...remote, id: localId, syncState: 'synced' }
+        state.outbox = state.outbox.filter((entry) => entry.taskId !== localId)
         return
       }
-      const local = state.items[remote.id]
+      const local = state.items[localId]
       if (local) {
         local.syncState = 'pending'
         local.updatedAt = new Date().toISOString()
         local.version += 1
+        // Take the server's version number so the next push is allowed to
+        // overwrite the copy that caused the conflict in the first place.
+        local.serverVersion = remote.version
         queueEntry(state, local.id, 'update')
       }
     },

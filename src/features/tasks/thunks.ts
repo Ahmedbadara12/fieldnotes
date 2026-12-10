@@ -137,7 +137,9 @@ export const flushOutbox = (): AppThunk => async (dispatch, getState) => {
     for (const entry of result.retried) dispatch(outboxAttempted(entry))
     for (const entry of result.abandoned) dispatch(taskErrored(entry.taskId))
     if (result.conflicts.length > 0) {
-      dispatch(conflictsDetected(result.conflicts.map((conflict) => conflict.remote)))
+      dispatch(
+        conflictsDetected(result.conflicts.map((conflict) => ({ localId: conflict.local.id, remote: conflict.remote }))),
+      )
     }
 
     const stillQueued = new Set(result.retried.map((entry) => entry.id))
@@ -166,7 +168,9 @@ export const pullRemote = (): AppThunk => async (dispatch, getState) => {
       dispatch(remoteAdopted(adopted))
       for (const task of adopted) await repo.saveTask(task)
     }
-    if (conflicts.length > 0) dispatch(conflictsDetected(conflicts.map((conflict) => conflict.remote)))
+    if (conflicts.length > 0) {
+      dispatch(conflictsDetected(conflicts.map((conflict) => ({ localId: conflict.local.id, remote: conflict.remote }))))
+    }
   } catch (error) {
     dispatch(syncFailed(error instanceof Error ? error.message : 'Could not reach the server'))
   }

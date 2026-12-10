@@ -408,14 +408,30 @@ router.add('GET', '/api/workspaces/:workspaceId/events', async (ctx) => {
   const user = requireUser(ctx)
   await requireMembership(ctx.db, user.id, ctx.params.workspaceId)
   const since = Number(ctx.url.searchParams.get('since') ?? '0')
-  const { rows } = await ctx.db.query(
-    `SELECT e.id, e.task_id, e.kind, e.payload, e.created_at, e.actor_id, u.display_name AS actor_name
-       FROM task_events e JOIN users u ON u.id = e.actor_id
-      WHERE e.workspace_id = $1 AND e.id > $2
-      ORDER BY e.id
-      LIMIT 200`,
-    [ctx.params.workspaceId, Number.isFinite(since) ? since : 0],
-  )
+  // `wait` turns this into a long poll: the function holds the request open for
+  // a few seconds so the board learns about a teammate's change immediately
+  // instead of on the next timer tick. Vercel caps a function's runtime, so the
+  // wait is deliberately short and the client simply asks again.
+  const waitSeconds = Math.min(Math.max(Number(ctx.url.searchParams.get('wait') ?? '0'), 0), 20)
+  const deadline = Date.now() + waitSeconds * 1000
+
+  const load = async () =>
+    ctx.db.query(
+      `SELECT e.id, e.task_id, e.kind, e.payload, e.created_at, e.actor_id, u.display_name AS actor_name
+         FROM task_events e JOIN users u ON u.id = e.actor_id
+        WHERE e.workspace_id = $1 AND e.id > $2
+        ORDER BY e.id
+        LIMIT 200`,
+      [ctx.params.workspaceId, Number.isFinite(since) ? since : 0],
+    )
+
+  let result = await load()
+  while (result.rows.length === 0 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    result = await load()
+  }
+
+  const rows = result.rows
   return json({
     events: rows.map((row) => ({
       id: Number(row.id),
@@ -426,6 +442,32 @@ router.add('GET', '/api/workspaces/:workspaceId/events', async (ctx) => {
       actorName: row.actor_name,
       createdAt: row.created_at,
     })),
+    cursor: rows.length > 0 ? Number(rows[rows.length - 1].id) : Number.isFinite(since) ? since : 0,
+  })
+})
+
+// ------------------------------------------------------------ presence
+
+const PRESENCE_WINDOW_SECONDS = 45
+
+router.add('POST', '/api/workspaces/:workspaceId/presence', async (ctx) => {
+  assertSameOrigin(ctx.req)
+  const user = requireUser(ctx)
+  await requireMembership(ctx.db, user.id, ctx.params.workspaceId)
+  await ctx.db.query(
+    `INSERT INTO presence (workspace_id, user_id, last_seen) VALUES ($1, $2, now())
+     ON CONFLICT (workspace_id, user_id) DO UPDATE SET last_seen = now()`,
+    [ctx.params.workspaceId, user.id],
+  )
+  const { rows } = await ctx.db.query(
+    `SELECT u.id, u.display_name, p.last_seen
+       FROM presence p JOIN users u ON u.id = p.user_id
+      WHERE p.workspace_id = $1 AND p.last_seen > now() - ($2 || ' seconds')::interval
+      ORDER BY p.last_seen DESC`,
+    [ctx.params.workspaceId, String(PRESENCE_WINDOW_SECONDS)],
+  )
+  return json({
+    present: rows.map((row) => ({ userId: row.id, displayName: row.display_name, lastSeen: row.last_seen })),
   })
 })
 

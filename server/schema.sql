@@ -84,3 +84,13 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 );
 CREATE INDEX IF NOT EXISTS login_attempts_email_idx ON login_attempts (lower(email), attempted_at);
 CREATE INDEX IF NOT EXISTS login_attempts_ip_idx ON login_attempts (ip, attempted_at);
+
+-- Who is looking at a board right now. Rows are heartbeats, not sessions: a
+-- user counts as present while last_seen is recent, and stale rows are ignored.
+CREATE TABLE IF NOT EXISTS presence (
+  workspace_id uuid NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+  user_id      uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  last_seen    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (workspace_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS presence_workspace_idx ON presence (workspace_id, last_seen);

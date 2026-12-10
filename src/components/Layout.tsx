@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import SyncBadge from '../features/sync/SyncBadge'
 import UserMenu from './UserMenu'
+import Presence from './Presence'
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
@@ -24,6 +25,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/about">How it works</NavLink>
           </nav>
           <SyncBadge />
+          <Presence />
           <UserMenu />
         </div>
       </header>

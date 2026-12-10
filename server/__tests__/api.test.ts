@@ -350,3 +350,51 @@ describe('demo accounts', () => {
     expect(realInvite.body.error.code).toBe('demo_account')
   })
 })
+
+describe('live board', () => {
+  it('reports who else is on the board', async () => {
+    const owner = await signUp('live-owner@example.com')
+    const mate = await signUp('live-mate@example.com')
+    await call('POST', `/api/workspaces/${owner.workspaceId}/members`, {
+      cookie: owner.cookie,
+      body: { email: 'live-mate@example.com' },
+    })
+
+    const first = await call('POST', `/api/workspaces/${owner.workspaceId}/presence`, { cookie: owner.cookie })
+    expect(first.status).toBe(200)
+    expect(first.body.present).toHaveLength(1)
+    expect(first.body.present[0].displayName).toBe('live-owner')
+
+    const second = await call('POST', `/api/workspaces/${owner.workspaceId}/presence`, { cookie: mate.cookie })
+    const names = second.body.present.map((person: { displayName: string }) => person.displayName).sort()
+    expect(names).toEqual(['live-mate', 'live-owner'])
+  })
+
+  it('returns new events with a cursor the client can poll from', async () => {
+    const owner = await signUp('poll@example.com')
+    const created = await call('POST', `/api/workspaces/${owner.workspaceId}/tasks`, {
+      cookie: owner.cookie,
+      body: { title: 'First' },
+    })
+    expect(created.status).toBe(201)
+
+    const first = await call('GET', `/api/workspaces/${owner.workspaceId}/events?since=0&wait=0`, {
+      cookie: owner.cookie,
+    })
+    expect(first.body.events).toHaveLength(1)
+    expect(first.body.cursor).toBe(first.body.events[0].id)
+
+    const quiet = await call('GET', `/api/workspaces/${owner.workspaceId}/events?since=${first.body.cursor}&wait=0`, {
+      cookie: owner.cookie,
+    })
+    expect(quiet.body.events).toHaveLength(0)
+    expect(quiet.body.cursor).toBe(first.body.cursor)
+
+    await call('POST', `/api/workspaces/${owner.workspaceId}/tasks`, { cookie: owner.cookie, body: { title: 'Second' } })
+    const next = await call('GET', `/api/workspaces/${owner.workspaceId}/events?since=${quiet.body.cursor}&wait=1`, {
+      cookie: owner.cookie,
+    })
+    expect(next.body.events).toHaveLength(1)
+    expect(next.body.events[0].kind).toBe('created')
+  })
+})

@@ -575,3 +575,27 @@ a:hover {
 .comment-list p {
   margin: 0;
 }
+
+.conflict__compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.conflict__label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0 0 0.25rem;
+}
+
+.presence {
+  font-size: 0.8rem;
+  color: var(--muted);
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

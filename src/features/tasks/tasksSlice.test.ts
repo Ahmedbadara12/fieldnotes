@@ -85,7 +85,7 @@ describe('tasksSlice', () => {
   it('records a conflict and resolves it in favour of the server', () => {
     const start = reducer(initialTasksState, taskSaved(makeTask({ remoteId: 'remote-1' })))
     const remote = makeTask({ title: 'Server title', remoteId: 'remote-1', syncState: 'synced' })
-    let state = reducer(start, conflictsDetected([remote]))
+    let state = reducer(start, conflictsDetected([{ localId: 'task-1', remote }]))
     expect(state.items['task-1'].syncState).toBe('conflict')
     state = reducer(state, conflictResolved({ id: 'task-1', resolution: 'remote' }))
     expect(state.items['task-1'].title).toBe('Server title')
@@ -94,10 +94,14 @@ describe('tasksSlice', () => {
 
   it('resolves a conflict in favour of this device by re-queueing', () => {
     const start = reducer(initialTasksState, taskSaved(makeTask({ remoteId: 'remote-1' })))
-    let state = reducer(start, conflictsDetected([makeTask({ title: 'Server title', remoteId: 'remote-1' })]))
+    let state = reducer(
+      start,
+      conflictsDetected([{ localId: 'task-1', remote: makeTask({ title: 'Server title', remoteId: 'remote-1', version: 4 }) }]),
+    )
     state = reducer(state, conflictResolved({ id: 'task-1', resolution: 'local' }))
     expect(state.items['task-1'].title).toBe('Check the fence')
     expect(state.items['task-1'].syncState).toBe('pending')
+    expect(state.items['task-1'].serverVersion).toBe(4)
     expect(state.outbox).toHaveLength(1)
   })
 

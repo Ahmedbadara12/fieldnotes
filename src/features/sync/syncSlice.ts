@@ -1,11 +1,20 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { RootState } from '../../app/store'
 
+export interface PresentPerson {
+  userId: string
+  displayName: string
+}
+
 export interface SyncStatusState {
   online: boolean
   syncing: boolean
   lastSyncedAt: string | null
   lastError: string | null
+  /** Teammates with this board open, refreshed by the presence heartbeat. */
+  present: PresentPerson[]
+  /** Highest activity-feed id this tab has seen. */
+  cursor: number
 }
 
 const initialState: SyncStatusState = {
@@ -13,6 +22,8 @@ const initialState: SyncStatusState = {
   syncing: false,
   lastSyncedAt: null,
   lastError: null,
+  present: [],
+  cursor: 0,
 }
 
 const syncSlice = createSlice({
@@ -34,10 +45,21 @@ const syncSlice = createSlice({
       state.syncing = false
       state.lastError = action.payload
     },
+    presenceUpdated(state, action: PayloadAction<PresentPerson[]>) {
+      state.present = action.payload
+    },
+    cursorAdvanced(state, action: PayloadAction<number>) {
+      state.cursor = action.payload
+    },
+    liveCleared(state) {
+      state.present = []
+      state.cursor = 0
+    },
   },
 })
 
-export const { onlineChanged, syncStarted, syncFinished, syncFailed } = syncSlice.actions
+export const { onlineChanged, syncStarted, syncFinished, syncFailed, presenceUpdated, cursorAdvanced, liveCleared } =
+  syncSlice.actions
 
 export const selectSync = (state: RootState) => state.sync
 

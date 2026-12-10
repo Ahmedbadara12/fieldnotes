@@ -90,7 +90,11 @@ export const handlers = [
     )
   }),
 
-  http.get(`${API}/workspaces/:workspaceId/events`, () => HttpResponse.json({ events: [] })),
+  http.get(`${API}/workspaces/:workspaceId/events`, () => HttpResponse.json({ events: [], cursor: 0 })),
+
+  http.post(`${API}/workspaces/:workspaceId/presence`, () =>
+    HttpResponse.json({ present: [{ userId: user.id, displayName: user.displayName, lastSeen: new Date().toISOString() }] }),
+  ),
 
   http.get(`${API}/workspaces/:workspaceId/members`, () =>
     HttpResponse.json({ members: [{ userId: user.id, email: user.email, displayName: user.displayName, role: 'owner' }] }),
