@@ -30,11 +30,11 @@ test.describe('the demo board', () => {
     await expect(page.getByRole('link', { name: title })).toHaveCount(0)
   })
 
-  // Reproduces a real duplicate: reloading while the create is still in flight
-  // can leave the same task on the board twice. The server assigns the id on
-  // create, so a push whose response is lost creates a second row when the
-  // outbox retries. Fix is an idempotent create keyed by a client id.
-  test.fixme('a reload during an in-flight create does not duplicate the task', async ({ page }) => {
+  // Regression test for a real duplicate: reloading while a create was still in
+  // flight used to leave the same task on the board twice, because a push whose
+  // response was lost created a second row on retry. Creates are now idempotent
+  // on a client-generated id, so the retry converges on one row.
+  test('a reload during an in-flight create does not duplicate the task', async ({ page }) => {
     await signIn(page)
     const title = `e2e duplicate ${Date.now()}`
 

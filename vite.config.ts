@@ -62,5 +62,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
+    // Playwright owns e2e/; vitest must not try to run those specs.
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
   },
 })

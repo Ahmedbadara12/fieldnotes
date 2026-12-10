@@ -118,7 +118,10 @@ export const api = {
   listTasks: (workspaceId: string) =>
     request<{ tasks: ApiTask[] }>(`/workspaces/${workspaceId}/tasks`),
 
-  createTask: (workspaceId: string, input: { title: string; notes?: string; status?: string; priority?: string }) =>
+  createTask: (
+    workspaceId: string,
+    input: { title: string; notes?: string; status?: string; priority?: string; clientId?: string },
+  ) =>
     request<{ task: ApiTask }>(`/workspaces/${workspaceId}/tasks`, { method: 'POST', body: JSON.stringify(input) }),
 
   updateTask: (

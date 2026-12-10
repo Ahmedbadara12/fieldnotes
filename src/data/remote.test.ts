@@ -21,6 +21,37 @@ function makeTask(overrides: Partial<Task> = {}): Task {
 }
 
 describe('apiRemote', () => {
+  it('sends the local id as the idempotency key when it is a uuid', async () => {
+    let sent: { clientId?: string; title?: string } = {}
+    server.use(
+      http.post('/api/workspaces/:workspaceId/tasks', async ({ request }) => {
+        sent = (await request.json()) as { clientId?: string; title?: string }
+        return HttpResponse.json({
+          task: {
+            id: 'server-9',
+            title: sent.title,
+            notes: '',
+            status: 'backlog',
+            priority: 'normal',
+            position: 0,
+            version: 1,
+            createdBy: 'user-1',
+            updatedBy: 'user-1',
+            createdAt: '2026-12-10T09:00:00.000Z',
+            updatedAt: '2026-12-10T09:00:00.000Z',
+          },
+        }, { status: 201 })
+      }),
+    )
+
+    const uuid = '3f1d8f9a-1c2b-4d3e-9f10-abcdef123456'
+    await apiRemote.create(makeTask({ id: uuid, remoteId: undefined }), 'workspace-1')
+    expect(sent.clientId).toBe(uuid)
+
+    await apiRemote.create(makeTask({ id: 'id-not-a-uuid', remoteId: undefined }), 'workspace-1')
+    expect(sent.clientId).toBeUndefined()
+  })
+
   it('sends the server version it last saw, so a stale edit is refused', async () => {
     let sentVersion: number | undefined
     server.use(

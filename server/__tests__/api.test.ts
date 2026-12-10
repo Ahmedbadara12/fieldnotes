@@ -219,6 +219,43 @@ describe('tasks and optimistic concurrency', () => {
     expect(stale.body.error.details.task.title).toBe('Draft brief v2')
   })
 
+  it('treats a retried create with the same client id as the same task', async () => {
+    const owner = await signUp('idempotent@example.com')
+    const clientId = '3f1d8f9a-1c2b-4d3e-9f10-abcdef123456'
+
+    const first = await call('POST', `/api/workspaces/${owner.workspaceId}/tasks`, {
+      cookie: owner.cookie,
+      body: { title: 'Retried create', clientId },
+    })
+    expect(first.status).toBe(201)
+
+    // The outbox retrying after a lost response: same client id, same task.
+    const retry = await call('POST', `/api/workspaces/${owner.workspaceId}/tasks`, {
+      cookie: owner.cookie,
+      body: { title: 'Retried create', clientId },
+    })
+    expect(retry.status).toBe(200)
+    expect(retry.body.task.id).toBe(first.body.task.id)
+
+    const list = await call('GET', `/api/workspaces/${owner.workspaceId}/tasks`, { cookie: owner.cookie })
+    expect(list.body.tasks.filter((task: { title: string }) => task.title === 'Retried create')).toHaveLength(1)
+  })
+
+  it('still creates two rows when two different client ids arrive', async () => {
+    const owner = await signUp('distinct@example.com')
+    const a = await call('POST', `/api/workspaces/${owner.workspaceId}/tasks`, {
+      cookie: owner.cookie,
+      body: { title: 'Same name', clientId: '11111111-1111-4111-8111-111111111111' },
+    })
+    const b = await call('POST', `/api/workspaces/${owner.workspaceId}/tasks`, {
+      cookie: owner.cookie,
+      body: { title: 'Same name', clientId: '22222222-2222-4222-8222-222222222222' },
+    })
+    expect(a.status).toBe(201)
+    expect(b.status).toBe(201)
+    expect(a.body.task.id).not.toBe(b.body.task.id)
+  })
+
   it('requires a version on patch', async () => {
     const owner = await signUp('noversion@example.com')
     const created = await call('POST', `/api/workspaces/${owner.workspaceId}/tasks`, {

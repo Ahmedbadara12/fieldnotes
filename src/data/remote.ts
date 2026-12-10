@@ -54,10 +54,15 @@ function toApiInput(task: Task) {
   }
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export function createApiRemote(): RemoteApi {
   return {
     async create(task, workspaceId) {
-      const { task: created } = await api.createTask(workspaceId, toApiInput(task))
+      // The local id doubles as the idempotency key when it is a real uuid, so a
+      // create whose response was lost can be retried without duplicating.
+      const clientId = UUID_PATTERN.test(task.id) ? task.id : undefined
+      const { task: created } = await api.createTask(workspaceId, { ...toApiInput(task), clientId })
       return { remoteId: created.id, serverVersion: created.version }
     },
 

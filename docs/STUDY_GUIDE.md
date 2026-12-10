@@ -330,10 +330,12 @@ the create, the server commits it, and the response is lost in the reload. The o
 a pending create, retries and the server happily inserts a second row. Meanwhile a pull has brought
 the first row down, so the board shows both.
 
-The fix is to make the create idempotent: the client sends its own id, the server stores it as a
-column with a unique constraint per workspace, and `ON CONFLICT` returns the existing row instead of
-inserting. A retry then converges instead of duplicating. The test is committed and marked `fixme`
-until that lands, so the bug is documented rather than forgotten.
+The fix is to make the create idempotent. The client sends the id it generated, `tasks.client_id` is
+unique per workspace (`UNIQUE (workspace_id, client_id) WHERE client_id IS NOT NULL`), and the insert
+is `ON CONFLICT ... DO UPDATE` returning the existing row, with `xmax = 0` telling the server whether
+it actually inserted so the audit event is not written twice. A retry then converges on one row. The
+client sends the key only when its local id is a real uuid, because the fallback id generator is not
+one. The Playwright test that found the bug is now a regression test for the fix.
 
 ## 10. Weaknesses, stated plainly
 

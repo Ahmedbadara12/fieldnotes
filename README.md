@@ -195,7 +195,7 @@ than holding English strings at module scope.
 
 ## Tests
 
-88 tests across 14 files:
+91 tests across 14 files:
 
 - `server/__tests__/api.test.ts` — the API against an in-process Postgres: register/login/logout,
   weak passwords, duplicate emails, workspace isolation for reads, writes and comments, owner-only
@@ -245,10 +245,10 @@ CI runs it on pushes to `main`, after Vercel has built that commit.
 Two consequences worth knowing: the suite writes to the demo workspace (each test cleans up after
 itself, and `npm run seed:demo` restores it), and it needs the demo accounts to exist.
 
-One test is marked `fixme` on purpose. It reproduces a real duplicate: reload the page while a
-create is still in flight and the same task can appear twice, because the server assigns the id and a
-push whose response was lost creates a second row on retry. The fix is an idempotent create keyed by
-a client-generated id.
+One of those tests is a regression test for a bug the suite found: reload the board while a create is
+still in flight and the same task used to appear twice. Creates are now idempotent. The client sends
+the id it generated, `tasks.client_id` is unique per workspace, and the insert is an upsert, so a
+retry after a lost response returns the existing row instead of adding a second one.
 
 ## Deploys and stale tabs
 

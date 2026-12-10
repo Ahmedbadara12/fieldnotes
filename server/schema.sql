@@ -38,6 +38,9 @@ CREATE INDEX IF NOT EXISTS memberships_user_idx ON memberships (user_id);
 CREATE TABLE IF NOT EXISTS tasks (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id uuid NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+  -- The id the client generated for the task. It makes a retried create
+  -- idempotent: the same client id can only ever produce one row.
+  client_id    uuid,
   title        text NOT NULL,
   notes        text,
   status       text NOT NULL DEFAULT 'backlog' CHECK (status IN ('backlog', 'today', 'done')),
@@ -51,6 +54,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   deleted_at   timestamptz
 );
 CREATE INDEX IF NOT EXISTS tasks_workspace_idx ON tasks (workspace_id, updated_at DESC);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS client_id uuid;
+CREATE UNIQUE INDEX IF NOT EXISTS tasks_client_unique ON tasks (workspace_id, client_id) WHERE client_id IS NOT NULL;
 
 -- Append-only feed: the audit trail, and what the live board streams to other
 -- tabs and other people.

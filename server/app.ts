@@ -31,6 +31,8 @@ const LOGIN_WINDOW_MINUTES = 15
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60
 
 export type Role = 'owner' | 'member'
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const STATUSES = new Set(['backlog', 'today', 'done'])
 const PRIORITIES = new Set(['low', 'normal', 'high'])
 
@@ -302,23 +304,41 @@ router.add('POST', '/api/workspaces/:workspaceId/tasks', async (ctx) => {
   assertSameOrigin(ctx.req)
   const user = requireUser(ctx)
   await requireMembership(ctx.db, user.id, ctx.params.workspaceId)
-  const body = ctx.body as { title?: string; notes?: string; status?: string; priority?: string }
+  const body = ctx.body as {
+    title?: string
+    notes?: string
+    status?: string
+    priority?: string
+    clientId?: string
+  }
   const title = asString(body.title, 'title')
   const status = body.status && STATUSES.has(body.status) ? body.status : 'backlog'
   const priority = body.priority && PRIORITIES.has(body.priority) ? body.priority : 'normal'
+  // Idempotency key from the client. A create whose response was lost gets
+  // retried by the outbox; the unique (workspace_id, client_id) index turns
+  // that retry into a no-op update instead of a second row.
+  const clientId = typeof body.clientId === 'string' && UUID_PATTERN.test(body.clientId) ? body.clientId : null
 
-  const task = await withTransaction(ctx.db, async (tx) => {
+  const { task, inserted } = await withTransaction(ctx.db, async (tx) => {
     const { rows } = await tx.query(
-      `INSERT INTO tasks (workspace_id, title, notes, status, priority, position, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5,
-         COALESCE((SELECT max(position) + 1 FROM tasks WHERE workspace_id = $1), 0), $6, $6)
-       RETURNING id, title, notes, status, priority, position, version, created_by, updated_by, created_at, updated_at`,
-      [ctx.params.workspaceId, title, asOptionalString(body.notes), status, priority, user.id],
+      `INSERT INTO tasks (workspace_id, client_id, title, notes, status, priority, position, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6,
+         COALESCE((SELECT max(position) + 1 FROM tasks WHERE workspace_id = $1), 0), $7, $7)
+       ON CONFLICT (workspace_id, client_id) WHERE client_id IS NOT NULL
+       DO UPDATE SET updated_at = tasks.updated_at
+       RETURNING id, title, notes, status, priority, position, version, created_by, updated_by, created_at, updated_at,
+         (xmax = 0) AS inserted`,
+      [ctx.params.workspaceId, clientId, title, asOptionalString(body.notes), status, priority, user.id],
     )
-    await recordEvent(tx, ctx.params.workspaceId, String(rows[0].id), user.id, 'created', { title, status })
-    return rows[0]
+    const row = rows[0] as Record<string, unknown> & { inserted?: boolean }
+    const inserted = row.inserted === true
+    delete row.inserted
+    if (inserted) {
+      await recordEvent(tx, ctx.params.workspaceId, String(row.id), user.id, 'created', { title, status })
+    }
+    return { task: row, inserted }
   })
-  return json({ task: mapTask(task) }, 201)
+  return json({ task: mapTask(task) }, inserted ? 201 : 200)
 })
 
 router.add('PATCH', '/api/workspaces/:workspaceId/tasks/:taskId', async (ctx) => {
