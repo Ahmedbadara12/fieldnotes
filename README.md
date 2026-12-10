@@ -6,6 +6,7 @@ in an outbox, and pushes to the server when the network allows it.
 
 **Live:** https://fieldnotes-ahmedbadara12s-projects.vercel.app
 **Repo:** https://github.com/Ahmedbadara12/fieldnotes
+**Study guide:** [docs/STUDY_GUIDE.md](docs/STUDY_GUIDE.md) — architecture, every dependency justified, the hard problems, interview questions and honest weaknesses.
 
 ## Try it
 
@@ -51,6 +52,9 @@ by email from there.
   request for up to 20 seconds) pulls a teammate's change in without a reload, and a presence
   heartbeat every 15 seconds shows who else is on the board.
 - **Multi-tab** — two open tabs stay in step through a `BroadcastChannel`.
+- **Accessibility** — skip link, labels on every control, keyboard buttons for moving cards (drag and
+  drop is never the only way), polite live regions for sync state, presence and card moves, focus moved
+  to the main landmark on every route change, and interactive controls at 3:1 contrast or better.
 
 ## Stack and why
 
@@ -77,7 +81,7 @@ cp .env.example .env.local      # DATABASE_URL only; never commit it
 npm run migrate                 # creates the schema
 npm run seed:demo               # optional: the demo board above
 npm run dev                     # http://localhost:5173 (Vite; the API needs `vercel dev` or a deploy)
-npm test                        # 74 tests
+npm test                        # 78 tests
 npm run lint
 npm run typecheck               # client and server
 npm run build
@@ -178,7 +182,7 @@ versions instead of guessing.
 
 ## Tests
 
-74 tests across 11 files:
+78 tests across 12 files:
 
 - `server/__tests__/api.test.ts` — the API against an in-process Postgres: register/login/logout,
   weak passwords, duplicate emails, workspace isolation for reads, writes and comments, owner-only
@@ -196,6 +200,7 @@ versions instead of guessing.
 - `features/sync/ConflictPanel.test.tsx` — both versions shown, taking the server version, keeping the
   local one and re-queuing it with the version it lost to.
 - `components/Presence.test.tsx` — alone vs. teammates named.
+- `components/RouteAnnouncer.test.tsx` — per-route document title and focus moved to `main`.
 - `pages/BoardPage.test.tsx` — columns, counts, search, priority filter, moving a card, adding a task.
 
 ## Known limits, stated plainly

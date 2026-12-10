@@ -5,6 +5,9 @@
   --surface: #0f1829;
   --surface-2: #152238;
   --border: #22304d;
+  /* Interactive controls need 3:1 against the surface they sit on (WCAG 1.4.11);
+     the decorative card border above is deliberately quieter. */
+  --border-strong: #5d739f;
   --text: #e8eefc;
   --muted: #93a2c0;
   --accent: #5eead4;
@@ -523,6 +526,13 @@ a:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.input,
+.select,
+textarea.input,
+.btn--ghost {
+  border-color: var(--border-strong);
 }
 
 .field--inline {

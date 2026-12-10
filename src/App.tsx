@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import AuthBootstrap from './app/AuthBootstrap'
+import RouteAnnouncer from './components/RouteAnnouncer'
 import RequireAuth from './features/auth/RequireAuth'
 import SyncProvider from './features/sync/SyncProvider'
 
@@ -18,6 +19,7 @@ export default function App() {
     <ErrorBoundary>
       <BrowserRouter>
         <AuthBootstrap />
+        <RouteAnnouncer />
         <SyncProvider>
           <Layout>
             <Suspense fallback={<p role="status">Loading…</p>}>

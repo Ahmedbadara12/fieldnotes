@@ -45,6 +45,15 @@ describe('BoardPage', () => {
     expect(screen.getByText(/3 tasks in this workspace/)).toBeInTheDocument()
   })
 
+  it('announces a move for screen reader users', async () => {
+    const user = userEvent.setup()
+    renderBoard()
+    await user.click(screen.getByRole('button', { name: 'Move Check the fence to Today' }))
+    await waitFor(() =>
+      expect(screen.getByText('Check the fence moved to Today')).toBeInTheDocument(),
+    )
+  })
+
   it('filters by search text', async () => {
     const user = userEvent.setup()
     renderBoard()

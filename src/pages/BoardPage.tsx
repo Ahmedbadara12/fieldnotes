@@ -38,6 +38,7 @@ export default function BoardPage() {
   const query = useAppSelector((state) => state.tasks.query)
   const priority = useAppSelector((state) => state.tasks.priority)
   const [formOpen, setFormOpen] = useState(false)
+  const [announcement, setAnnouncement] = useState('')
   const workspace = useAppSelector((state) =>
     state.auth.workspaces.find((item) => item.id === state.workspace.currentId),
   )
@@ -111,6 +112,11 @@ export default function BoardPage() {
 
       <ConflictPanel />
 
+      {/* Drag and drop is silent to a screen reader; the move buttons report here. */}
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+
       {formOpen ? (
         <section aria-label="New task">
           <TaskForm submitLabel="Add task" onSubmit={handleSubmit} onCancel={() => setFormOpen(false)} />
@@ -123,9 +129,18 @@ export default function BoardPage() {
             key={status}
             status={status}
             tasks={groups[status]}
-            onMove={(id, next) => void dispatch(moveTask(id, next))}
-            onDelete={(id) => void dispatch(deleteTask(id))}
-            onDropTask={(id, next) => void dispatch(moveTask(id, next))}
+            onMove={(id, next) => {
+              setAnnouncement(`${items[id]?.title ?? 'Task'} moved to ${STATUS_LABELS[next]}`)
+              void dispatch(moveTask(id, next))
+            }}
+            onDelete={(id) => {
+              setAnnouncement(`${items[id]?.title ?? 'Task'} deleted`)
+              void dispatch(deleteTask(id))
+            }}
+            onDropTask={(id, next) => {
+              setAnnouncement(`${items[id]?.title ?? 'Task'} moved to ${STATUS_LABELS[next]}`)
+              void dispatch(moveTask(id, next))
+            }}
           />
         ))}
       </div>
