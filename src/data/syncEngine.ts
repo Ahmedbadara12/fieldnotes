@@ -119,6 +119,8 @@ export interface Conflict {
 export interface MergeResult {
   adopted: Task[]
   conflicts: Conflict[]
+  /** Tasks deleted on the server that this device still shows. */
+  removed: Task[]
 }
 
 /**
@@ -134,7 +136,7 @@ export function mergeRemote(
   remoteTasks: Task[],
   pendingTaskIds: Set<string>,
 ): MergeResult {
-  const result: MergeResult = { adopted: [], conflicts: [] }
+  const result: MergeResult = { adopted: [], conflicts: [], removed: [] }
   const localById = new Map(localTasks.map((task) => [task.id, task]))
   const remoteByRemoteId = new Map(remoteTasks.map((task) => [task.remoteId ?? task.id, task]))
 
@@ -154,6 +156,18 @@ export function mergeRemote(
     } else {
       result.adopted.push(remote)
     }
+  }
+
+  // Deletion propagation: a task that reached the server, has nothing queued and
+  // is no longer in the server list was deleted by someone else. Without this a
+  // teammate's delete would never arrive, and the next local edit would push the
+  // task back to life.
+  for (const local of localTasks) {
+    if (!local.remoteId) continue
+    if (pendingTaskIds.has(local.id)) continue
+    if (local.syncState !== 'synced') continue
+    if (remoteByRemoteId.has(local.remoteId)) continue
+    result.removed.push(local)
   }
 
   return result

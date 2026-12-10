@@ -191,6 +191,24 @@ describe('mergeRemote', () => {
     expect(result.conflicts).toHaveLength(0)
   })
 
+  it('reports a task the server no longer has, so a delete propagates', () => {
+    const synced = makeTask({ id: 'task-2', remoteId: 'remote-2', syncState: 'synced' })
+    const result = mergeRemote([synced], [], new Set())
+    expect(result.removed.map((task) => task.id)).toEqual(['task-2'])
+  })
+
+  it('keeps a task that has an edit queued, even if the server does not list it', () => {
+    const synced = makeTask({ id: 'task-2', remoteId: 'remote-2', syncState: 'synced' })
+    const result = mergeRemote([synced], [], new Set(['task-2']))
+    expect(result.removed).toHaveLength(0)
+  })
+
+  it('never reports a task that has not reached the server yet', () => {
+    const localOnly = makeTask({ id: 'task-3', syncState: 'pending' })
+    const result = mergeRemote([localOnly], [], new Set())
+    expect(result.removed).toHaveLength(0)
+  })
+
   it('adopts tasks this device has never seen', () => {
     const result = mergeRemote([], [newerRemote], new Set())
     expect(result.adopted[0].id).toBe(newerRemote.id)

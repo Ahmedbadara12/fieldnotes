@@ -112,6 +112,13 @@ const tasksSlice = createSlice({
         delete state.conflicts[task.id]
       }
     },
+    tasksRemoved(state, action: PayloadAction<string[]>) {
+      for (const id of action.payload) {
+        delete state.items[id]
+        delete state.conflicts[id]
+        state.outbox = state.outbox.filter((entry) => entry.taskId !== id)
+      }
+    },
     conflictsDetected(state, action: PayloadAction<{ localId: string; remote: Task }[]>) {
       for (const { localId, remote } of action.payload) {
         // Keyed by the local id: a task created on this device has a different
@@ -162,6 +169,7 @@ export const {
   taskSynced,
   taskErrored,
   remoteAdopted,
+  tasksRemoved,
   conflictsDetected,
   conflictResolved,
   filtersChanged,

@@ -14,6 +14,7 @@ import {
   outboxCleared,
   remoteAdopted,
   resetBoardState,
+  tasksRemoved,
   taskErrored,
   taskRemoved,
   taskSaved,
@@ -163,13 +164,18 @@ export const pullRemote = (): AppThunk => async (dispatch, getState) => {
   try {
     const remoteTasks = await apiRemote.list(workspaceId)
     const pending = new Set(state.tasks.outbox.map((entry) => entry.taskId))
-    const { adopted, conflicts } = mergeRemote(Object.values(state.tasks.items), remoteTasks, pending)
+    const { adopted, conflicts, removed } = mergeRemote(Object.values(state.tasks.items), remoteTasks, pending)
     if (adopted.length > 0) {
       dispatch(remoteAdopted(adopted))
       for (const task of adopted) await repo.saveTask(task)
     }
     if (conflicts.length > 0) {
       dispatch(conflictsDetected(conflicts.map((conflict) => ({ localId: conflict.local.id, remote: conflict.remote }))))
+    }
+    if (removed.length > 0) {
+      // Deleted elsewhere: drop the local copy so it cannot be pushed back.
+      for (const task of removed) await repo.removeTask(task.id)
+      dispatch(tasksRemoved(removed.map((task) => task.id)))
     }
   } catch (error) {
     dispatch(syncFailed(error instanceof Error ? error.message : 'Could not reach the server'))
