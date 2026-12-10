@@ -655,3 +655,14 @@ textarea.input,
   font-weight: 600;
 }
 
+
+/* User-written text is whatever language the person typed, in either UI locale.
+   plaintext makes each block follow its own first strong character, so an
+   English task in the Arabic UI does not get its full stop moved to the front. */
+.task h3,
+.task__notes,
+.comment-list li > p:not(.comment-list__meta),
+.card h1,
+.card h2 {
+  unicode-bidi: plaintext;
+}
