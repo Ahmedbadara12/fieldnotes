@@ -41,6 +41,8 @@ export interface SessionUser {
   id: string
   email: string
   displayName: string
+  /** Shared demo accounts are confined to the demo workspace. */
+  isDemo: boolean
 }
 
 export async function createSession(db: Queryable, userId: string): Promise<{ token: string; expiresAt: Date }> {
@@ -59,8 +61,8 @@ export async function deleteSession(db: Queryable, token: string): Promise<void>
 }
 
 export async function userForToken(db: Queryable, token: string): Promise<SessionUser | null> {
-  const { rows } = await db.query<{ id: string; email: string; display_name: string }>(
-    `SELECT u.id, u.email, u.display_name
+  const { rows } = await db.query<{ id: string; email: string; display_name: string; is_demo: boolean }>(
+    `SELECT u.id, u.email, u.display_name, u.is_demo
        FROM sessions s
        JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now()`,
@@ -68,7 +70,7 @@ export async function userForToken(db: Queryable, token: string): Promise<Sessio
   )
   const row = rows[0]
   if (!row) return null
-  return { id: row.id, email: row.email, displayName: row.display_name }
+  return { id: row.id, email: row.email, displayName: row.display_name, isDemo: row.is_demo }
 }
 
 export function readSessionCookie(cookieHeader: string | null): string | null {

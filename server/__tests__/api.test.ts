@@ -320,3 +320,33 @@ describe('cross-site writes', () => {
     expect(response.status).toBe(403)
   })
 })
+
+describe('demo accounts', () => {
+  it('cannot create a second workspace or invite anyone', async () => {
+    const owner = await signUp('demo-owner@example.com')
+    const stranger = await signUp('demo-stranger@example.com')
+    await db.query('UPDATE users SET is_demo = true WHERE id = $1', [owner.userId])
+
+    const workspace = await call('POST', '/api/workspaces', {
+      cookie: owner.cookie,
+      body: { name: 'Second board' },
+    })
+    expect(workspace.status).toBe(403)
+    expect(workspace.body.error.code).toBe('demo_restricted')
+
+    const invite = await call('POST', `/api/workspaces/${owner.workspaceId}/members`, {
+      cookie: owner.cookie,
+      body: { email: 'demo-stranger@example.com' },
+    })
+    expect(invite.status).toBe(403)
+    expect(invite.body.error.code).toBe('demo_restricted')
+
+    // The real account still works normally.
+    const realInvite = await call('POST', `/api/workspaces/${stranger.workspaceId}/members`, {
+      cookie: stranger.cookie,
+      body: { email: 'demo-owner@example.com' },
+    })
+    expect(realInvite.status).toBe(403)
+    expect(realInvite.body.error.code).toBe('demo_account')
+  })
+})

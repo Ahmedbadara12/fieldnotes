@@ -201,6 +201,9 @@ router.add('GET', '/api/me', async (ctx) => {
 router.add('POST', '/api/workspaces', async (ctx) => {
   assertSameOrigin(ctx.req)
   const user = requireUser(ctx)
+  if (user.isDemo) {
+    throw new ApiError(403, 'demo_restricted', 'The shared demo account lives in one demo workspace')
+  }
   const body = ctx.body as { name?: string }
   const name = asString(body.name, 'name')
   const workspace = await withTransaction(ctx.db, async (tx) => {
@@ -242,6 +245,9 @@ router.add('POST', '/api/workspaces/:workspaceId/members', async (ctx) => {
   assertSameOrigin(ctx.req)
   const user = requireUser(ctx)
   await requireOwner(ctx.db, user.id, ctx.params.workspaceId)
+  if (user.isDemo) {
+    throw new ApiError(403, 'demo_restricted', 'The shared demo account cannot invite anyone')
+  }
   const body = ctx.body as { email?: string; role?: string }
   const email = asString(body.email, 'email').toLowerCase()
   const role: Role = body.role === 'owner' ? 'owner' : 'member'
