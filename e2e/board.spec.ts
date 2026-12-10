@@ -11,6 +11,22 @@ async function signIn(page: import('@playwright/test').Page) {
 }
 
 test.describe('the demo board', () => {
+  // The demo board is public: a visitor sees whatever the last test left behind.
+  // Every test that creates a task deletes it, and this sweeps up the rest so a
+  // test that fails half way cannot litter the board for days.
+  test.afterEach(async ({ page }) => {
+    if (page.isClosed()) return
+    if (!new URL(page.url()).pathname.startsWith('/')) return
+    for (let guard = 0; guard < 10; guard += 1) {
+      const leftovers = page.getByRole('link', { name: /^e2e / })
+      if ((await leftovers.count()) === 0) return
+      const title = (await leftovers.first().textContent())?.trim() ?? ''
+      if (!title) return
+      await page.getByRole('button', { name: `Delete ${title}` }).click()
+      await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(0)
+    }
+  })
+
   test('creates a task, moves it, then deletes it', async ({ page }) => {
     await signIn(page)
     const title = `e2e check ${Date.now()}`
