@@ -33,6 +33,25 @@ describe('loadWithRetry', () => {
     expect(storage.getItem(CHUNK_RELOAD_KEY)).toBe('5000')
   })
 
+  it('purges the old build before reloading, so a stale shell cannot survive', async () => {
+    const storage = makeStorage()
+    const order: string[] = []
+    const reload = vi.fn(() => void order.push('reload'))
+    const purge = vi.fn(async () => {
+      order.push('purge')
+    })
+
+    void loadWithRetry(
+      async () => {
+        throw new Error('Failed to fetch dynamically imported module')
+      },
+      { reload, storage, now: () => 9_000, purge },
+    )
+
+    await vi.waitFor(() => expect(order).toEqual(['purge', 'reload']))
+    expect(purge).toHaveBeenCalledTimes(1)
+  })
+
   it('rethrows when it failed again inside the window, so the boundary shows it', async () => {
     const storage = makeStorage('5000')
     const reload = vi.fn()
