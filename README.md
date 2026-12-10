@@ -47,6 +47,9 @@ by email from there.
   instead of silently overwriting.
 - **Activity feed** — the server records created / updated / moved / commented events per workspace,
   with who did it and when.
+- **Live board** — while the board is open, a long poll on the activity feed (the server holds the
+  request for up to 20 seconds) pulls a teammate's change in without a reload, and a presence
+  heartbeat every 15 seconds shows who else is on the board.
 - **Multi-tab** — two open tabs stay in step through a `BroadcastChannel`.
 
 ## Stack and why
@@ -74,7 +77,7 @@ cp .env.example .env.local      # DATABASE_URL only; never commit it
 npm run migrate                 # creates the schema
 npm run seed:demo               # optional: the demo board above
 npm run dev                     # http://localhost:5173 (Vite; the API needs `vercel dev` or a deploy)
-npm test                        # 67 tests
+npm test                        # 74 tests
 npm run lint
 npm run typecheck               # client and server
 npm run build
@@ -124,7 +127,8 @@ All routes are JSON, session cookie, same-origin checked on writes.
 | PATCH | `/api/workspaces/:id/tasks/:taskId` | member | Edit, with `version` required (`428` if missing, `409` on a stale one) |
 | DELETE | `/api/workspaces/:id/tasks/:taskId` | member | Soft delete |
 | GET/POST | `/api/workspaces/:id/tasks/:taskId/comments` | member | Read / add a comment |
-| GET | `/api/workspaces/:id/events?since=N` | member | Activity feed, oldest first |
+| GET | `/api/workspaces/:id/events?since=N&wait=S` | member | Activity feed from a cursor; `wait` long-polls for up to 20s |
+| POST | `/api/workspaces/:id/presence` | member | Heartbeat; returns who else is on the board |
 
 ## The write path, in order
 
@@ -174,7 +178,7 @@ versions instead of guessing.
 
 ## Tests
 
-67 tests across 9 files:
+74 tests across 11 files:
 
 - `server/__tests__/api.test.ts` — the API against an in-process Postgres: register/login/logout,
   weak passwords, duplicate emails, workspace isolation for reads, writes and comments, owner-only
@@ -189,21 +193,25 @@ versions instead of guessing.
 - `features/tasks/schema.test.ts` — Zod rules and the form <-> input conversions.
 - `features/tasks/TaskForm.test.tsx` — validation messages, valid submit, prefill, cancel.
 - `pages/LoginPage.test.tsx` — client-side validation, successful sign-in, server error message.
+- `features/sync/ConflictPanel.test.tsx` — both versions shown, taking the server version, keeping the
+  local one and re-queuing it with the version it lost to.
+- `components/Presence.test.tsx` — alone vs. teammates named.
 - `pages/BoardPage.test.tsx` — columns, counts, search, priority filter, moving a card, adding a task.
 
 ## Known limits, stated plainly
 
-- **No real-time yet.** The activity feed is polled on demand; live updates over SSE and presence are
-  the next phase. Two people editing the same board see each other's changes on the next pull, not
-  instantly.
+- **Real-time is long polling, not a socket.** The feed is held open for up to 20 seconds per request,
+  so a teammate's change lands within a second or two of the request being open, and presence is a
+  15-second heartbeat. That is enough for a small board and costs nothing to run; a websocket or SSE
+  service would be the next step for larger teams.
 - Conflicts are resolved per task by the user, not merged field by field. No CRDT.
 - Background Sync is not used, so the outbox drains when a tab is open and the app is online.
 - Deletes are soft in the database but there is no undo in the UI.
 - The demo password is public by design. Everything else is a real account with a real password.
 - The free Neon plan suspends an idle database; the first request after a quiet spell can take a
   second or two.
-- The service worker means a returning browser can serve the previous app shell once after a deploy,
-  until the next load picks up the new one.
+- Service worker: navigations are network-first with a cached fallback, so a deploy reaches a
+  returning visitor on their next load. Before that change a stale shell could survive one extra load.
 
 ## Deploy
 
