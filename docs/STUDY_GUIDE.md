@@ -309,6 +309,17 @@ it was only verified by hand.
 workspaces and inviting, the invite route refuses demo invitees, and the seed script deletes any other
 workspace the demo accounts own. The API tests cover the first two; the third is a script.
 
+### 5.7 Deploy skew: the tab that was open during a deploy
+
+Lazy routes mean the browser asks for a chunk file by a name that contains a content hash. A deploy
+publishes new hashes and drops the old files, so a tab opened before the deploy requests a file that
+now 404s and the route never mounts — the error boundary shows "This board hit an error" while
+nothing is actually wrong with the data. `loadWithRetry` (in `src/lib/chunkReload.ts`) catches the
+failed dynamic import, reloads once so the tab picks up the new `index.html`, and stamps a guard in
+`sessionStorage`. A second failure inside ten seconds means the reload did not help, so it rethrows
+and the boundary owns it. The guard window is the interesting part: without it, a genuinely broken
+chunk would reload forever.
+
 ## 10. Weaknesses, stated plainly
 
 1. Real-time is long polling, not a socket. Fine for a team, not for a thousand boards.

@@ -195,7 +195,7 @@ than holding English strings at module scope.
 
 ## Tests
 
-85 tests across 13 files:
+88 tests across 14 files:
 
 - `server/__tests__/api.test.ts` — the API against an in-process Postgres: register/login/logout,
   weak passwords, duplicate emails, workspace isolation for reads, writes and comments, owner-only
@@ -215,6 +215,7 @@ than holding English strings at module scope.
 - `components/Presence.test.tsx` — alone vs. teammates named.
 - `components/RouteAnnouncer.test.tsx` — per-route document title and focus moved to `main`.
 - `pages/BoardPage.test.tsx` — columns, counts, search, priority filter, moving a card, adding a task.
+- `lib/chunkReload.test.ts` — reload once on a missing chunk, rethrow inside the window, clear the guard on success.
 - `features/locale/locale.test.tsx` — switching language flips `lang`/`dir`, persists the choice, restores it on load, and translates the chrome.
 
 ## Known limits, stated plainly
@@ -231,6 +232,14 @@ than holding English strings at module scope.
   second or two.
 - Service worker: navigations are network-first with a cached fallback, so a deploy reaches a
   returning visitor on their next load. Before that change a stale shell could survive one extra load.
+
+## Deploys and stale tabs
+
+Every deploy replaces the hashed route chunks. A tab that was open before the deploy can ask for a
+file the new deploy no longer has, which shows up as a route that never loads. `src/lib/chunkReload.ts`
+wraps each lazy route: on a failed import it reloads the page once to pick up the new chunk names, and
+if the same failure happens again inside ten seconds it lets the error boundary show it instead of
+looping. The guard lives in `sessionStorage`, so it survives the reload but not the tab.
 
 ## Deploy
 

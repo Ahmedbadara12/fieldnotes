@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -7,13 +7,14 @@ import RouteAnnouncer from './components/RouteAnnouncer'
 import LocaleSync from './features/locale/LocaleSync'
 import RequireAuth from './features/auth/RequireAuth'
 import SyncProvider from './features/sync/SyncProvider'
+import { lazyWithRetry } from './lib/chunkReload'
 
-const BoardPage = lazy(() => import('./pages/BoardPage'))
-const TaskPage = lazy(() => import('./pages/TaskPage'))
-const AboutPage = lazy(() => import('./pages/AboutPage'))
-const LoginPage = lazy(() => import('./pages/LoginPage'))
-const RegisterPage = lazy(() => import('./pages/RegisterPage'))
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const BoardPage = lazyWithRetry(() => import('./pages/BoardPage'))
+const TaskPage = lazyWithRetry(() => import('./pages/TaskPage'))
+const AboutPage = lazyWithRetry(() => import('./pages/AboutPage'))
+const LoginPage = lazyWithRetry(() => import('./pages/LoginPage'))
+const RegisterPage = lazyWithRetry(() => import('./pages/RegisterPage'))
+const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage'))
 
 export default function App() {
   return (
