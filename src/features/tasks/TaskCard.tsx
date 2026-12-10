@@ -93,7 +93,7 @@ export default function TaskCard({ task, onMove, onDelete, onDragStart }: Props)
           onClick={() => onDelete(task.id)}
           aria-label={t('card.delete', { title: task.title })}
         >
-          {t('task.delete')}
+          {t('card.deleteShort')}
         </button>
       </div>
     </article>
