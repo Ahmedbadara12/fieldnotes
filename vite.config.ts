@@ -24,8 +24,15 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
-        navigateFallback: '/index.html',
+        // index.html is deliberately not precached, and there is no
+        // navigateFallback: a precached shell answers navigations from the cache
+        // even when the network is fine, so a returning visitor keeps the old
+        // build, asks for chunk names that the new deploy has already deleted,
+        // and every route below the shell fails with "This board hit an error".
+        // Navigations go to the network first and fall back to the cached page
+        // only when it is unreachable, which is what offline actually needs.
+        globPatterns: ['**/*.{js,css,svg,woff2}'],
+        cleanupOutdatedCaches: true,
         // A deploy must reach a returning visitor on their next load, not the
         // load after that: navigations go to the network first and fall back to
         // the cached shell only when it is unreachable.
