@@ -266,6 +266,30 @@ label still names the task for a screen reader. axe only covers the machine-chec
 accessibility; focus order, whether the alt text is meaningful, and whether the Arabic layout reads
 well still need a person.
 
+## Performance
+
+Measured on 10 December 2026 against the deployed app, Lighthouse 13.8.0 in its default mobile
+emulation, on the public entry page (the login screen):
+
+| Category | Score |
+| --- | --- |
+| Performance | 99 |
+| Accessibility | 100 |
+| Best practices | 96 |
+| SEO | 54 |
+
+First contentful paint 0.9 s, largest contentful paint 0.9 s, total blocking time 90 ms, cumulative
+layout shift 0. That is the login screen, not the board: the board needs a session, so measuring it
+means signing in first. SEO scores low because this is a private board with no meta description,
+which is not worth fixing for what the app is.
+
+Re-run it before quoting any of this:
+
+    npx lighthouse https://fieldnotes-ahmedbadara12s-projects.vercel.app/ \
+      --only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless=new"
+
+The numbers move with cold starts, so treat them as a snapshot, not a promise.
+
 ## Deploys and stale tabs
 
 Every deploy replaces the hashed route chunks. A tab that was open before the deploy can ask for a
