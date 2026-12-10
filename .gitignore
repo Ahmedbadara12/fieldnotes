@@ -6,3 +6,7 @@ dev-dist
 .DS_Store
 .vercel
 *.tsbuildinfo
+
+.env
+.env.local
+.env*.local
