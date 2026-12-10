@@ -250,45 +250,20 @@ still in flight and the same task used to appear twice. Creates are now idempote
 the id it generated, `tasks.client_id` is unique per workspace, and the insert is an upsert, so a
 retry after a lost response returns the existing row instead of adding a second one.
 
-## Accessibility
+## Deploys and stale tabs
 
-`e2e/a11y.spec.ts` runs axe-core with the WCAG 2.0/2.1 A/AA rules against five states of the deployed
-app: the login page, the board with real cards on it, the new-task form including its validation
-error, the board in Arabic (which flips the document to RTL), and a task page with its comments. All
-five come back with zero violations. axe is injected into the page at test time from a pinned
-jsDelivr build rather than added as a dependency, because it is a tool that runs inside the browser,
-not something the app ships.
+Each deploy replaces the hashed chunk files, and every page below the board is a lazily loaded route.
+Two things keep a returning visitor from landing on a build that no longer exists:
 
-The suite earned its place on the first run: it found a WCAG 2.5.3 (Label in Name) violation on the
-card delete buttons, whose accessible name was "Delete <task>" while the visible text read "Delete
-this task". The visible text is now just "Delete", which is part of the accessible name, and the
-label still names the task for a screen reader. axe only covers the machine-checkable half of
-accessibility; focus order, whether the alt text is meaningful, and whether the Arabic layout reads
-well still need a person.
-
-## Performance
-
-Measured on 10 December 2026 against the deployed app, Lighthouse 13.8.0 in its default mobile
-emulation, on the public entry page (the login screen):
-
-| Category | Score |
-| --- | --- |
-| Performance | 99 |
-| Accessibility | 100 |
-| Best practices | 96 |
-| SEO | 54 |
-
-First contentful paint 0.9 s, largest contentful paint 0.9 s, total blocking time 90 ms, cumulative
-layout shift 0. That is the login screen, not the board: the board needs a session, so measuring it
-means signing in first. SEO scores low because this is a private board with no meta description,
-which is not worth fixing for what the app is.
-
-Re-run it before quoting any of this:
-
-    npx lighthouse https://fieldnotes-ahmedbadara12s-projects.vercel.app/ \
-      --only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless=new"
-
-The numbers move with cold starts, so treat them as a snapshot, not a promise.
+- The service worker does not precache `index.html` and has no navigation fallback. Navigations go to
+  the network first and only fall back to a cached page when the network is unreachable. A precached
+  shell would answer navigations from the cache even when the network is fine, so a returning visitor
+  keeps the old build, asks for chunk names the deploy already deleted, and every route below the
+  shell dies on "This board hit an error".
+- `src/lib/chunkReload.ts` catches a failed chunk import, drops every cache and service worker
+  registration, and reloads once. The reload only helps if the stale shell is gone, which is why the
+  purge happens first; a second failure inside ten seconds is a real error and goes to the boundary
+  instead of looping.
 
 ## Deploys and stale tabs
 
