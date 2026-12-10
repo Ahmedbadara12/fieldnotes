@@ -9,6 +9,12 @@ export interface RetryOptions {
   now?: () => number
   /** A second failure inside this window means the reload did not help. */
   windowMs?: number
+  /**
+   * Runs before the reload. Anything that can serve the previous build from a
+   * cache has to go first, or the reload just fetches the same stale shell and
+   * the next attempt fails the same way.
+   */
+  purge?: () => Promise<void>
 }
 
 /**
@@ -32,8 +38,37 @@ export async function loadWithRetry<T>(load: () => Promise<T>, options: RetryOpt
       throw error
     }
     options.storage.setItem(CHUNK_RELOAD_KEY, String(now))
-    options.reload()
+    if (options.purge) {
+      void options.purge()
+        .catch(() => undefined)
+        .finally(() => options.reload())
+    } else {
+      options.reload()
+    }
     return new Promise<T>(() => {})
+  }
+}
+
+/**
+ * Drop every cache and every service worker registration, then reload. Without
+ * this a stale precached shell can keep a tab broken across reloads.
+ */
+export async function purgeCachesAndWorkers(): Promise<void> {
+  try {
+    if (typeof caches !== 'undefined') {
+      const keys = await caches.keys()
+      await Promise.all(keys.map((key) => caches.delete(key)))
+    }
+  } catch {
+    // A browser that refuses cache access is no reason to skip the reload.
+  }
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(registrations.map((registration) => registration.unregister()))
+    }
+  } catch {
+    // Same: the reload is the part that matters.
   }
 }
 
@@ -42,6 +77,7 @@ export function lazyWithRetry(load: () => Promise<{ default: ComponentType }>) {
     loadWithRetry(load, {
       reload: () => window.location.reload(),
       storage: window.sessionStorage,
+      purge: purgeCachesAndWorkers,
     }),
   )
 }
