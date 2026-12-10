@@ -85,7 +85,14 @@ describe('BoardPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add task' }))
 
     await waitFor(() => expect(screen.getByText('Sharpen the scythe')).toBeInTheDocument())
-    expect(Object.values(store.getState().tasks.items)).toHaveLength(4)
-    expect(store.getState().tasks.outbox).toHaveLength(1)
+    // Assert the durable outcome, not a transient queue. The push runs against
+    // the test server, so the outbox entry can already be drained by the time
+    // this line runs; asserting it here failed intermittently in CI. The queue
+    // itself is covered directly in syncEngine.test.ts and tasksSlice.test.ts.
+    await waitFor(() => expect(Object.values(store.getState().tasks.items)).toHaveLength(4))
+    const added = Object.values(store.getState().tasks.items).find(
+      (task) => task.title === 'Sharpen the scythe',
+    )
+    expect(added).toMatchObject({ status: 'backlog', version: 1 })
   })
 })
