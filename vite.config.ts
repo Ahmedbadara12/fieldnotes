@@ -26,9 +26,17 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         navigateFallback: '/index.html',
+        // A deploy must reach a returning visitor on their next load, not the
+        // load after that: navigations go to the network first and fall back to
+        // the cached shell only when it is unreachable.
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/api\.restful-api\.dev\/.*/i,
+            urlPattern: ({ request }: { request: Request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: { cacheName: 'pages', networkTimeoutSeconds: 4 },
+          },
+          {
+            urlPattern: /\/api\/.*/i,
             handler: 'NetworkOnly',
           },
         ],
